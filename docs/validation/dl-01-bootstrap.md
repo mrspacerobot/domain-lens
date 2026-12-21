@@ -29,3 +29,7 @@ The earlier handoff reported that Rust was unavailable; the results above supers
 ## Remaining acceptance evidence
 
 Install the Visual Studio Build Tools C++ workload and Windows SDK, then rerun the failed commands and check no arguments, `--version`, unsupported and extra arguments for output and exit status. Verify the documented build from a clean checkout. Do not claim issue completion until the binary runs and the remaining checks pass.
+
+## Follow-up: 2026-10-30
+
+After installing Visual Studio Build Tools with the C++ workload, the binary linked successfully. On commit `ad001cd` with uncommitted CLI tests and this evidence update, `cargo fmt --check`, `cargo check --locked`, `cargo test --locked`, `cargo clippy --locked --all-targets -- -D warnings`, and `cargo run --locked -- --help` all passed. Three integration tests exercised help, version, invalid and extra arguments, including exit status and output. A clean-checkout build and actual terminal or harness compatibility remain unverified.
