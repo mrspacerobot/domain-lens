@@ -16,7 +16,7 @@ fn public_api_constructs_and_exposes_a_range() {
 fn invalid_passed_json_fails() {
     let json = r#"{"path":"example.rs","line_start":0,"line_end":1}"#;
     let result: Result<SourceCodeRange, serde_json::Error> = serde_json::from_str(json);
-    let error = result.err().expect("zero start must fail");
+    let error = result.expect_err("zero start must fail");
     assert!(
         error
             .to_string()
