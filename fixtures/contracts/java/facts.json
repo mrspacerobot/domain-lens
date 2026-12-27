@@ -1,0 +1,702 @@
+{
+  "schema_version": 1,
+  "snapshot": {
+    "context_id": "fixture-context-001",
+    "snapshot_id": "fixture-snapshot-001"
+  },
+  "side": "current",
+  "analyzer": {
+    "name": "hand-written-fixture",
+    "version": "0"
+  },
+  "files": [
+    {
+      "path": {
+        "kind": "portable",
+        "path": "fixtures/contracts/java/SnowGateway.java"
+      },
+      "coverage": {
+        "status": "analyzed"
+      },
+      "language": "java",
+      "package": {
+        "name": "resort.weather",
+        "range": {
+          "path": "fixtures/contracts/java/SnowGateway.java",
+          "line_start": 1,
+          "line_end": 1
+        }
+      },
+      "declarations": [
+        {
+          "symbol": {
+            "language": "java",
+            "path": "fixtures/contracts/java/SnowGateway.java",
+            "scope": [],
+            "kind": "interface",
+            "name": "Source",
+            "signature": null
+          },
+          "range": {
+            "path": "fixtures/contracts/java/SnowGateway.java",
+            "line_start": 5,
+            "line_end": 9
+          },
+          "detail": {
+            "kind": "interface",
+            "type_parameters": [],
+            "supertypes": {
+              "extends": [
+                "AutoCloseable"
+              ],
+              "implements": []
+            },
+            "fields": [
+              {
+                "name": "LIMIT",
+                "declared_type": {
+                  "status": "declared",
+                  "text": "int"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "symbol": {
+            "language": "java",
+            "path": "fixtures/contracts/java/SnowGateway.java",
+            "scope": [
+              "Source"
+            ],
+            "kind": "method",
+            "name": "fetch",
+            "signature": "(String)"
+          },
+          "range": {
+            "path": "fixtures/contracts/java/SnowGateway.java",
+            "line_start": 8,
+            "line_end": 8
+          },
+          "detail": {
+            "kind": "method",
+            "receiver": null,
+            "callable": {
+              "type_parameters": [],
+              "parameters": [
+                {
+                  "name": "resort",
+                  "declared_type": {
+                    "status": "declared",
+                    "text": "String"
+                  }
+                }
+              ],
+              "return_type": {
+                "status": "declared",
+                "text": "int"
+              }
+            }
+          }
+        },
+        {
+          "symbol": {
+            "language": "java",
+            "path": "fixtures/contracts/java/SnowGateway.java",
+            "scope": [],
+            "kind": "record",
+            "name": "Snowfall",
+            "signature": null
+          },
+          "range": {
+            "path": "fixtures/contracts/java/SnowGateway.java",
+            "line_start": 11,
+            "line_end": 15
+          },
+          "detail": {
+            "kind": "record",
+            "type_parameters": [],
+            "supertypes": {
+              "extends": [],
+              "implements": [
+                "Comparable<Snowfall>"
+              ]
+            },
+            "components": [
+              {
+                "name": "resort",
+                "declared_type": {
+                  "status": "declared",
+                  "text": "String"
+                }
+              },
+              {
+                "name": "centimetres",
+                "declared_type": {
+                  "status": "declared",
+                  "text": "int"
+                }
+              }
+            ],
+            "fields": []
+          }
+        },
+        {
+          "symbol": {
+            "language": "java",
+            "path": "fixtures/contracts/java/SnowGateway.java",
+            "scope": [
+              "Snowfall"
+            ],
+            "kind": "method",
+            "name": "compareTo",
+            "signature": "(Snowfall)"
+          },
+          "range": {
+            "path": "fixtures/contracts/java/SnowGateway.java",
+            "line_start": 12,
+            "line_end": 14
+          },
+          "detail": {
+            "kind": "method",
+            "receiver": null,
+            "callable": {
+              "type_parameters": [],
+              "parameters": [
+                {
+                  "name": "other",
+                  "declared_type": {
+                    "status": "declared",
+                    "text": "Snowfall"
+                  }
+                }
+              ],
+              "return_type": {
+                "status": "declared",
+                "text": "int"
+              }
+            }
+          }
+        },
+        {
+          "symbol": {
+            "language": "java",
+            "path": "fixtures/contracts/java/SnowGateway.java",
+            "scope": [],
+            "kind": "enum",
+            "name": "Depth",
+            "signature": null
+          },
+          "range": {
+            "path": "fixtures/contracts/java/SnowGateway.java",
+            "line_start": 17,
+            "line_end": 26
+          },
+          "detail": {
+            "kind": "enum",
+            "type_parameters": [],
+            "supertypes": {
+              "extends": [],
+              "implements": [
+                "Comparable<Depth>",
+                "java.io.Serializable"
+              ]
+            },
+            "variants": [
+              {
+                "name": "LOW",
+                "fields": []
+              },
+              {
+                "name": "HIGH",
+                "fields": []
+              }
+            ],
+            "fields": [
+              {
+                "name": "cm",
+                "declared_type": {
+                  "status": "declared",
+                  "text": "int"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "symbol": {
+            "language": "java",
+            "path": "fixtures/contracts/java/SnowGateway.java",
+            "scope": [
+              "Depth"
+            ],
+            "kind": "constructor",
+            "name": "Depth",
+            "signature": "(int)"
+          },
+          "range": {
+            "path": "fixtures/contracts/java/SnowGateway.java",
+            "line_start": 23,
+            "line_end": 25
+          },
+          "detail": {
+            "kind": "constructor",
+            "type_parameters": [],
+            "parameters": [
+              {
+                "name": "cm",
+                "declared_type": {
+                  "status": "declared",
+                  "text": "int"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "symbol": {
+            "language": "java",
+            "path": "fixtures/contracts/java/SnowGateway.java",
+            "scope": [],
+            "kind": "class",
+            "name": "Cache",
+            "signature": null
+          },
+          "range": {
+            "path": "fixtures/contracts/java/SnowGateway.java",
+            "line_start": 28,
+            "line_end": 29
+          },
+          "detail": {
+            "kind": "class",
+            "type_parameters": [],
+            "supertypes": {
+              "extends": [],
+              "implements": []
+            },
+            "fields": []
+          }
+        },
+        {
+          "symbol": {
+            "language": "java",
+            "path": "fixtures/contracts/java/SnowGateway.java",
+            "scope": [],
+            "kind": "class",
+            "name": "SnowGateway",
+            "signature": null
+          },
+          "range": {
+            "path": "fixtures/contracts/java/SnowGateway.java",
+            "line_start": 31,
+            "line_end": 55
+          },
+          "detail": {
+            "kind": "class",
+            "type_parameters": [],
+            "supertypes": {
+              "extends": [
+                "Cache"
+              ],
+              "implements": [
+                "Source"
+              ]
+            },
+            "fields": [
+              {
+                "name": "seen",
+                "declared_type": {
+                  "status": "declared",
+                  "text": "List<Snowfall>"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "symbol": {
+            "language": "java",
+            "path": "fixtures/contracts/java/SnowGateway.java",
+            "scope": [
+              "SnowGateway"
+            ],
+            "kind": "constructor",
+            "name": "SnowGateway",
+            "signature": "(List<Snowfall>)"
+          },
+          "range": {
+            "path": "fixtures/contracts/java/SnowGateway.java",
+            "line_start": 34,
+            "line_end": 36
+          },
+          "detail": {
+            "kind": "constructor",
+            "type_parameters": [],
+            "parameters": [
+              {
+                "name": "seen",
+                "declared_type": {
+                  "status": "declared",
+                  "text": "List<Snowfall>"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "symbol": {
+            "language": "java",
+            "path": "fixtures/contracts/java/SnowGateway.java",
+            "scope": [
+              "SnowGateway"
+            ],
+            "kind": "method",
+            "name": "fetch",
+            "signature": "(String)"
+          },
+          "range": {
+            "path": "fixtures/contracts/java/SnowGateway.java",
+            "line_start": 38,
+            "line_end": 41
+          },
+          "detail": {
+            "kind": "method",
+            "receiver": null,
+            "callable": {
+              "type_parameters": [],
+              "parameters": [
+                {
+                  "name": "resort",
+                  "declared_type": {
+                    "status": "declared",
+                    "text": "String"
+                  }
+                }
+              ],
+              "return_type": {
+                "status": "declared",
+                "text": "int"
+              }
+            }
+          }
+        },
+        {
+          "symbol": {
+            "language": "java",
+            "path": "fixtures/contracts/java/SnowGateway.java",
+            "scope": [
+              "SnowGateway"
+            ],
+            "kind": "method",
+            "name": "fetch",
+            "signature": "(String,int)"
+          },
+          "range": {
+            "path": "fixtures/contracts/java/SnowGateway.java",
+            "line_start": 43,
+            "line_end": 49
+          },
+          "detail": {
+            "kind": "method",
+            "receiver": null,
+            "callable": {
+              "type_parameters": [],
+              "parameters": [
+                {
+                  "name": "resort",
+                  "declared_type": {
+                    "status": "declared",
+                    "text": "String"
+                  }
+                },
+                {
+                  "name": "fallback",
+                  "declared_type": {
+                    "status": "declared",
+                    "text": "int"
+                  }
+                }
+              ],
+              "return_type": {
+                "status": "declared",
+                "text": "int"
+              }
+            }
+          }
+        },
+        {
+          "symbol": {
+            "language": "java",
+            "path": "fixtures/contracts/java/SnowGateway.java",
+            "scope": [
+              "SnowGateway"
+            ],
+            "kind": "method",
+            "name": "close",
+            "signature": "()"
+          },
+          "range": {
+            "path": "fixtures/contracts/java/SnowGateway.java",
+            "line_start": 51,
+            "line_end": 54
+          },
+          "detail": {
+            "kind": "method",
+            "receiver": null,
+            "callable": {
+              "type_parameters": [],
+              "parameters": [],
+              "return_type": {
+                "status": "declared",
+                "text": "void"
+              }
+            }
+          }
+        }
+      ],
+      "imports": [
+        {
+          "path": "java.util.List",
+          "range": {
+            "path": "fixtures/contracts/java/SnowGateway.java",
+            "line_start": 3,
+            "line_end": 3
+          }
+        }
+      ],
+      "call_sites": [
+        {
+          "range": {
+            "path": "fixtures/contracts/java/SnowGateway.java",
+            "line_start": 13,
+            "line_end": 13
+          },
+          "caller": {
+            "language": "java",
+            "path": "fixtures/contracts/java/SnowGateway.java",
+            "scope": [
+              "Snowfall"
+            ],
+            "kind": "method",
+            "name": "compareTo",
+            "signature": "(Snowfall)"
+          },
+          "callee": "Integer.compare",
+          "candidates": [],
+          "resolved": null
+        },
+        {
+          "range": {
+            "path": "fixtures/contracts/java/SnowGateway.java",
+            "line_start": 40,
+            "line_end": 40
+          },
+          "caller": {
+            "language": "java",
+            "path": "fixtures/contracts/java/SnowGateway.java",
+            "scope": [
+              "SnowGateway"
+            ],
+            "kind": "method",
+            "name": "fetch",
+            "signature": "(String)"
+          },
+          "callee": "fetch",
+          "candidates": [
+            {
+              "language": "java",
+              "path": "fixtures/contracts/java/SnowGateway.java",
+              "scope": [
+                "Source"
+              ],
+              "kind": "method",
+              "name": "fetch",
+              "signature": "(String)"
+            },
+            {
+              "language": "java",
+              "path": "fixtures/contracts/java/SnowGateway.java",
+              "scope": [
+                "SnowGateway"
+              ],
+              "kind": "method",
+              "name": "fetch",
+              "signature": "(String)"
+            },
+            {
+              "language": "java",
+              "path": "fixtures/contracts/java/SnowGateway.java",
+              "scope": [
+                "SnowGateway"
+              ],
+              "kind": "method",
+              "name": "fetch",
+              "signature": "(String,int)"
+            }
+          ],
+          "resolved": null
+        },
+        {
+          "range": {
+            "path": "fixtures/contracts/java/SnowGateway.java",
+            "line_start": 44,
+            "line_end": 44
+          },
+          "caller": {
+            "language": "java",
+            "path": "fixtures/contracts/java/SnowGateway.java",
+            "scope": [
+              "SnowGateway"
+            ],
+            "kind": "method",
+            "name": "fetch",
+            "signature": "(String,int)"
+          },
+          "callee": "seen.stream",
+          "candidates": [],
+          "resolved": null
+        },
+        {
+          "range": {
+            "path": "fixtures/contracts/java/SnowGateway.java",
+            "line_start": 45,
+            "line_end": 45
+          },
+          "caller": {
+            "language": "java",
+            "path": "fixtures/contracts/java/SnowGateway.java",
+            "scope": [
+              "SnowGateway"
+            ],
+            "kind": "method",
+            "name": "fetch",
+            "signature": "(String,int)"
+          },
+          "callee": "seen.stream().filter",
+          "candidates": [],
+          "resolved": null
+        },
+        {
+          "range": {
+            "path": "fixtures/contracts/java/SnowGateway.java",
+            "line_start": 45,
+            "line_end": 45
+          },
+          "caller": {
+            "language": "java",
+            "path": "fixtures/contracts/java/SnowGateway.java",
+            "scope": [
+              "SnowGateway"
+            ],
+            "kind": "method",
+            "name": "fetch",
+            "signature": "(String,int)"
+          },
+          "callee": "snow.resort",
+          "candidates": [],
+          "resolved": null
+        },
+        {
+          "range": {
+            "path": "fixtures/contracts/java/SnowGateway.java",
+            "line_start": 45,
+            "line_end": 45
+          },
+          "caller": {
+            "language": "java",
+            "path": "fixtures/contracts/java/SnowGateway.java",
+            "scope": [
+              "SnowGateway"
+            ],
+            "kind": "method",
+            "name": "fetch",
+            "signature": "(String,int)"
+          },
+          "callee": "snow.resort().equals",
+          "candidates": [],
+          "resolved": null
+        },
+        {
+          "range": {
+            "path": "fixtures/contracts/java/SnowGateway.java",
+            "line_start": 46,
+            "line_end": 46
+          },
+          "caller": {
+            "language": "java",
+            "path": "fixtures/contracts/java/SnowGateway.java",
+            "scope": [
+              "SnowGateway"
+            ],
+            "kind": "method",
+            "name": "fetch",
+            "signature": "(String,int)"
+          },
+          "callee": "seen.stream().filter().mapToInt",
+          "candidates": [],
+          "resolved": null
+        },
+        {
+          "range": {
+            "path": "fixtures/contracts/java/SnowGateway.java",
+            "line_start": 47,
+            "line_end": 47
+          },
+          "caller": {
+            "language": "java",
+            "path": "fixtures/contracts/java/SnowGateway.java",
+            "scope": [
+              "SnowGateway"
+            ],
+            "kind": "method",
+            "name": "fetch",
+            "signature": "(String,int)"
+          },
+          "callee": "seen.stream().filter().mapToInt().findFirst",
+          "candidates": [],
+          "resolved": null
+        },
+        {
+          "range": {
+            "path": "fixtures/contracts/java/SnowGateway.java",
+            "line_start": 48,
+            "line_end": 48
+          },
+          "caller": {
+            "language": "java",
+            "path": "fixtures/contracts/java/SnowGateway.java",
+            "scope": [
+              "SnowGateway"
+            ],
+            "kind": "method",
+            "name": "fetch",
+            "signature": "(String,int)"
+          },
+          "callee": "seen.stream().filter().mapToInt().findFirst().orElse",
+          "candidates": [],
+          "resolved": null
+        },
+        {
+          "range": {
+            "path": "fixtures/contracts/java/SnowGateway.java",
+            "line_start": 53,
+            "line_end": 53
+          },
+          "caller": {
+            "language": "java",
+            "path": "fixtures/contracts/java/SnowGateway.java",
+            "scope": [
+              "SnowGateway"
+            ],
+            "kind": "method",
+            "name": "close",
+            "signature": "()"
+          },
+          "callee": "seen.clear",
+          "candidates": [],
+          "resolved": null
+        }
+      ]
+    }
+  ]
+}
