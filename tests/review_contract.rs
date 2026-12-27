@@ -62,9 +62,11 @@ fn missing_version_is_reported() {
     assert!(matches!(error, DecodeError::MissingVersion { .. }));
 }
 
+type Change = fn(&mut Value);
+
 #[test]
 fn malformed_review_contexts_are_rejected() {
-    let cases: [(&str, fn(&mut Value)); 8] = [
+    let cases: [(&str, Change); 8] = [
         ("missing baseline", |value| {
             value.as_object_mut().unwrap().remove("resolved_baseline");
         }),
