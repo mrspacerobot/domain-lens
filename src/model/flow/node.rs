@@ -81,8 +81,8 @@ struct NodeWire {
     system: Option<SystemId>,
     #[serde(skip_serializing_if = "Option::is_none")]
     source: Option<NodeSourceWire>,
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    external: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    external: Option<bool>,
 }
 
 #[derive(serde::Deserialize, serde::Serialize)]
@@ -100,7 +100,7 @@ impl TryFrom<NodeWire> for Node {
     type Error = NodeError;
 
     fn try_from(wire: NodeWire) -> Result<Self, Self::Error> {
-        let location = match (wire.source, wire.external) {
+        let location = match (wire.source, wire.external.unwrap_or(false)) {
             (Some(_), true) => return Err(NodeError::ExternalWithSource),
             (Some(source), false) => NodeLocation::try_from(source)?,
             (None, true) => NodeLocation::External,
@@ -134,7 +134,7 @@ impl TryFrom<NodeSourceWire> for NodeLocation {
 
 impl From<Node> for NodeWire {
     fn from(node: Node) -> Self {
-        let external = node.location == NodeLocation::External;
+        let external = (node.location == NodeLocation::External).then_some(true);
         Self {
             id: node.id,
             label: node.label,
