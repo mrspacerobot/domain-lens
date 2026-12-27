@@ -1,6 +1,7 @@
 use std::fmt::{Display, Formatter};
 
 use super::InventoryPath;
+use crate::model::NonBlankText;
 use crate::model::text::{is_present, validated_text};
 
 validated_text!(
@@ -27,7 +28,14 @@ pub struct FileState {
 #[serde(tag = "state", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Stage {
     Absent {},
-    Present { file: FileVersion },
+    Present {
+        file: FileVersion,
+    },
+    /// Exists, but its content could not be read, so it has no content ID.
+    Unreadable {
+        path: InventoryPath,
+        reason: NonBlankText,
+    },
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
@@ -63,23 +71,43 @@ pub enum IndexState {
     Present {
         file: FileVersion,
     },
-    /// The unmerged index stages. A side that deleted the file is absent.
-    Conflicted {
-        ancestor: Stage,
-        ours: Stage,
-        theirs: Stage,
+    /// Listed in the index, but its content could not be read.
+    Unreadable {
+        path: InventoryPath,
+        reason: NonBlankText,
     },
+    Conflicted(Conflict),
+}
+
+/// The unmerged index stages. A side that deleted the file is absent, and at
+/// least one side exists.
+#[derive(Clone, Debug, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
+#[serde(try_from = "ConflictWire", into = "ConflictWire")]
+pub struct Conflict {
+    ancestor: Box<Stage>,
+    ours: Box<Stage>,
+    theirs: Box<Stage>,
+}
+
+#[derive(serde::Deserialize, serde::Serialize)]
+#[serde(deny_unknown_fields)]
+struct ConflictWire {
+    ancestor: Stage,
+    ours: Stage,
+    theirs: Stage,
 }
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum FileStateError {
     AbsentEverywhere,
+    EmptyConflict,
 }
 
 impl Display for FileStateError {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::AbsentEverywhere => write!(f, "file state is absent in every representation"),
+            Self::EmptyConflict => write!(f, "a conflict needs at least one side"),
         }
     }
 }
@@ -87,24 +115,80 @@ impl Display for FileStateError {
 impl std::error::Error for FileStateError {}
 
 impl Stage {
+    /// The readable content. `None` when absent or unreadable.
     pub fn file(&self) -> Option<&FileVersion> {
         match self {
-            Self::Absent {} => None,
             Self::Present { file } => Some(file),
+            Self::Absent {} | Self::Unreadable { .. } => None,
+        }
+    }
+
+    /// `None` only when the file does not exist here.
+    pub fn path(&self) -> Option<&InventoryPath> {
+        match self {
+            Self::Absent {} => None,
+            Self::Present { file } => Some(&file.path),
+            Self::Unreadable { path, .. } => Some(path),
+        }
+    }
+}
+
+impl Conflict {
+    pub fn new(ancestor: Stage, ours: Stage, theirs: Stage) -> Result<Self, FileStateError> {
+        if [&ancestor, &ours, &theirs]
+            .iter()
+            .all(|s| s.path().is_none())
+        {
+            return Err(FileStateError::EmptyConflict);
+        }
+        Ok(Self {
+            ancestor: Box::new(ancestor),
+            ours: Box::new(ours),
+            theirs: Box::new(theirs),
+        })
+    }
+
+    pub fn ancestor(&self) -> &Stage {
+        &self.ancestor
+    }
+
+    pub fn ours(&self) -> &Stage {
+        &self.ours
+    }
+
+    pub fn theirs(&self) -> &Stage {
+        &self.theirs
+    }
+}
+
+impl TryFrom<ConflictWire> for Conflict {
+    type Error = FileStateError;
+
+    fn try_from(wire: ConflictWire) -> Result<Self, Self::Error> {
+        Self::new(wire.ancestor, wire.ours, wire.theirs)
+    }
+}
+
+impl From<Conflict> for ConflictWire {
+    fn from(conflict: Conflict) -> Self {
+        Self {
+            ancestor: *conflict.ancestor,
+            ours: *conflict.ours,
+            theirs: *conflict.theirs,
         }
     }
 }
 
 impl IndexState {
-    fn first_file(&self) -> Option<&FileVersion> {
+    /// `None` only when the file is not in the index.
+    pub fn path(&self) -> Option<&InventoryPath> {
         match self {
             Self::Absent {} => None,
-            Self::Present { file } => Some(file),
-            Self::Conflicted {
-                ancestor,
-                ours,
-                theirs,
-            } => ours.file().or(theirs.file()).or(ancestor.file()),
+            Self::Present { file } => Some(&file.path),
+            Self::Unreadable { path, .. } => Some(path),
+            Self::Conflicted(conflict) => (conflict.ours.path())
+                .or_else(|| conflict.theirs.path())
+                .or_else(|| conflict.ancestor.path()),
         }
     }
 }
@@ -122,7 +206,7 @@ impl FileState {
             index,
             worktree,
         };
-        match state.newest_file() {
+        match state.path() {
             Some(_) => Ok(state),
             None => Err(FileStateError::AbsentEverywhere),
         }
@@ -144,22 +228,19 @@ impl FileState {
         &self.worktree
     }
 
-    /// The path to list the entry under: the most current representation that exists.
+    /// The path to list the entry under: the most current representation that
+    /// exists. `new` guarantees there is one.
     pub fn path(&self) -> Option<&InventoryPath> {
-        self.newest_file().map(|file| &file.path)
+        self.worktree
+            .path()
+            .or_else(|| self.index.path())
+            .or_else(|| self.head.path())
+            .or_else(|| self.base.path())
     }
 
     /// Present on disk and unknown to the index.
     pub fn is_untracked(&self) -> bool {
-        matches!(self.index, IndexState::Absent {}) && self.worktree.file().is_some()
-    }
-
-    fn newest_file(&self) -> Option<&FileVersion> {
-        self.worktree
-            .file()
-            .or_else(|| self.index.first_file())
-            .or_else(|| self.head.file())
-            .or_else(|| self.base.file())
+        matches!(self.index, IndexState::Absent {}) && self.worktree.path().is_some()
     }
 }
 
