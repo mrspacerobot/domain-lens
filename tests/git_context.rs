@@ -129,6 +129,7 @@ fn targets_that_are_not_one_commit_are_rejected() {
     let (_temp, dir) = repository();
     git(&dir, &["branch", "twin"]);
     git(&dir, &["tag", "twin"]);
+    git(&dir, &["config", "core.warnAmbiguousRefs", "false"]);
 
     for target in ["-x", "--all", "--output=owned"] {
         assert_eq!(problem(&dir, target), TargetProblem::OptionLike);

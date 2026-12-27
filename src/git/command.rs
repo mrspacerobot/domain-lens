@@ -13,14 +13,17 @@ use std::process::{Command, ExitStatus, Output};
 /// Options every command starts with.
 ///
 /// `core.fsmonitor` can name a program in a repository's configuration, and Git
-/// would run it while reading the worktree.
-const GLOBAL_OPTIONS: [&str; 6] = [
+/// would run it while reading the worktree. The ambiguous-ref warning is how an
+/// ambiguous target is detected, so a repository may not turn it off.
+const GLOBAL_OPTIONS: [&str; 8] = [
     "--no-pager",
     "--no-optional-locks",
     "-c",
     "core.fsmonitor=false",
     "-c",
     "color.ui=false",
+    "-c",
+    "core.warnAmbiguousRefs=true",
 ];
 
 /// Inherited variables that would redirect Git away from the given directory,
