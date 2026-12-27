@@ -47,11 +47,11 @@ cargo clippy --locked --all-targets -- -D warnings
 
 ```sh
 domain-lens [PATH] --target main    # choose a target for this branch and worktree
-domain-lens [PATH]                  # reuse the stored target and baseline
+domain-lens .                       # reuse the stored target and baseline
 domain-lens [PATH] --reset-base     # adopt today's merge base
 ```
 
-PATH defaults to the current directory and may be any directory inside a worktree; with `cargo run --locked -- . --target main` you can try it from a checkout. Run without any argument, `domain-lens` prints help. The output names the repository, worktree, branch, `HEAD`, target and base.
+PATH may be any directory inside a worktree, and defaults to the current directory when an option is given; with `cargo run --locked -- . --target main` you can try it from a checkout. Run without any argument, `domain-lens` prints help. The output names the repository, worktree, branch, `HEAD`, target and base.
 
 The base is the merge base of the target and `HEAD` when you chose the target. It stays put when either moves; if the merge base would now differ, the output says so and `--reset-base` or another `--target` adopts a new one. A detached `HEAD` needs `--target` every time.
 

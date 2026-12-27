@@ -1,14 +1,15 @@
 # Domain Lens contracts
 
-These are the data exchanged across Domain Lens boundaries, defined in `src/model/` and `src/flow/`. Values in the examples are fixture placeholders, not live repository data. Each example file is decoded by a test, so it cannot drift from the types silently.
+These are the data exchanged across Domain Lens boundaries, defined in `src/model/`, `src/flow/` and `src/review/`. Values in the examples are fixture placeholders, not live repository data. Each example file is decoded by a test, so it cannot drift from the types silently.
 
-Nothing here is produced by a running tool yet: no Git discovery, analyzer, importer or viewer exists. The Python demo (`prototypes/`, `examples/`, `example-flow.json`) is **not** evidence that Domain Lens can analyse Python. Analyzer support is planned for Rust and Java only.
+The tool produces review contexts and stored selections. Nothing else here is produced by a running tool yet: no analyzer, importer or viewer exists. The Python demo (`prototypes/`, `examples/`, `example-flow.json`) is **not** evidence that Domain Lens can analyse Python. Analyzer support is planned for Rust and Java only.
 
 ## Document families
 
 | Family | Version | Written by | Type | Example |
 |---|---|---|---|---|
 | Review context | 1 | Tool | `model::review::ReviewContext` | [review-context.json](examples/review-context.json) |
+| Stored selection | 1 | Tool | `review::Selection` | [selection.json](examples/selection.json) |
 | Source facts | 1 | Analyzer | `model::facts::FactDocument` | [facts.json](examples/facts.json) |
 | Flow (A2UI data model) | 2 | Agent | `model::flow::FlowDocument` | [flow-v2.json](examples/flow-v2.json) |
 | Accepted revision | 1 | Tool | `model::revision::AcceptedRevision` | [accepted-revision.json](examples/accepted-revision.json) |
@@ -47,7 +48,35 @@ Nothing here is produced by a running tool yet: no Git discovery, analyzer, impo
 | `selected_target` | The comparison ref the developer chose. |
 | `resolved_baseline` | Merge-base commit held fixed for the review; 40 or 64 lowercase hex digits. |
 
+### Context ID
+
+`context_id` is **opaque to consumers**: compare it for equality and pass it back, but do not parse it or derive it. The tool builds it so that separate processes agree: the lowercase hex SHA-256 of these fields in order, each preceded by its byte length as an 8-byte big-endian integer:
+
+1. `domain-lens context v1`
+2. `repository.common_dir`
+3. `worktree.root`
+4. `named` or `detached`
+5. the branch name, empty when detached
+6. `selected_target`
+7. `resolved_baseline`
+
+The length prefixes keep different field lists from producing the same input. Changing the target or baseline changes the ID; moving `HEAD` does not. The fixture values in the examples are placeholders, not real digests.
+
 `HEAD` is not in the context: it moves without changing the baseline, so it belongs to the snapshot. A snapshot reference is `{ "context_id", "snapshot_id" }`. Holding one does not mean it is current. What a snapshot captured (index, inventory, fingerprints, tool options) is DL-15's manifest.
+
+## Stored selection
+
+The developer's chosen target and the baseline fixed for it, so that the viewer and a later command agree across processes. It is a preference, not cache: cache cleanup must not remove it.
+
+- **Location:** `<state>/selections/<key>.json`, where `<state>` is `$XDG_STATE_HOME/domain-lens`, or `~/.local/state/domain-lens` when that variable is unset, empty or not absolute.
+- **Key:** SHA-256, encoded as for the context ID, of `domain-lens selection v1`, `repository.common_dir`, `worktree.root`, `named`, and the branch name. Branch names never appear in file names.
+- **Fields:** `schema_version`, `repository`, `worktree`, `selected_target`, `resolved_baseline`, shaped as in the review context. There is no `context_id`; it is derived.
+- **Identity check:** `repository` and `worktree` must equal the current ones. Otherwise the file is reported and left alone, which catches a copied or renamed file and a key collision. A moved repository or worktree has a new key, so it simply has no selection.
+- **Writing:** a temporary file in the same directory, synced, then renamed over the target. Files are created with mode `0600` and new directories with `0700`. There is no lock: of two writers, the last rename wins.
+- **Unreadable files:** malformed, unsupported-version or mismatched files are never overwritten, not even by `--reset-base`. The developer moves or deletes them.
+- **Detached `HEAD`:** nothing is stored.
+
+The baseline changes only on `--reset-base` or when a different target string is given (`main` and `refs/heads/main` count as different). A stored baseline that no longer exists, or is not an ancestor of `HEAD`, requires a reset. A different merge base is reported and not adopted.
 
 ## File states
 

@@ -2,10 +2,12 @@ use domain_lens::model::review::{
     BranchState, ContentKind, FileState, IndexState, InventoryPath, ReviewContext, Stage,
 };
 use domain_lens::model::{DecodeError, decode};
+use domain_lens::review::Selection;
 use domain_lens::source::RepoPath;
 use serde_json::{Value, json};
 
 const CONTEXT: &str = include_str!("../docs/contracts/examples/review-context.json");
+const SELECTION: &str = include_str!("../docs/contracts/examples/selection.json");
 const FILE_STATES: &str = include_str!("../docs/contracts/examples/file-states.json");
 
 fn context_with(change: impl FnOnce(&mut Value)) -> Result<ReviewContext, DecodeError> {
@@ -24,6 +26,15 @@ fn review_context_round_trips() {
     let encoded = serde_json::to_string(&context).expect("context encodes");
 
     assert_eq!(decode::<ReviewContext>(&encoded).unwrap(), context);
+}
+
+#[test]
+fn stored_selection_round_trips() {
+    let selection: Selection = decode(SELECTION).expect("example decodes");
+    let encoded = serde_json::to_string(&selection).expect("selection encodes");
+
+    assert_eq!(decode::<Selection>(&encoded).unwrap(), selection);
+    assert!(decode::<Selection>(&SELECTION.replace("\"main\"", "\" \"")).is_err());
 }
 
 #[test]
