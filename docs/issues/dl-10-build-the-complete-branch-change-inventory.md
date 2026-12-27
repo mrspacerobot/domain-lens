@@ -18,7 +18,7 @@ Likely areas: src/git/inventory.rs. These paths are proposed implementation loca
 - [ ] Union all comparison/status sources so committed, staged, unstaged, and new work stays reachable.
 - [ ] Label renames, deletions, binaries, conflicts, and paths with staged/working-tree discrepancies.
 - [ ] Retain changes canceled in the working tree as an index discrepancy with a clear no-net-highlight explanation.
-- [ ] Parse NUL-delimited records safely, including spaces, Unicode, and unusual valid path characters.
+- [ ] Parse NUL-delimited records safely, including spaces, Unicode, newlines, names that differ only in case, and names that are not valid UTF-8.
 
 ## Validation and evidence
 

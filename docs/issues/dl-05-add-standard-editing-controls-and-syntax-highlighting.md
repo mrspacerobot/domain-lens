@@ -16,6 +16,7 @@ Likely areas: src/editor/input.rs, src/editor/highlight.rs. These paths are prop
 ## Acceptance criteria
 
 - [ ] Support insertion, arrows, Page Up/Down, selection, paste, undo/redo, and mouse-wheel scrolling.
+- [ ] Copy reaches the system clipboard on Linux, both directly in the terminal and inside Herdr, or says why it could not. Multi-line paste arrives as text and never triggers shortcuts.
 - [ ] Typing single-character app shortcuts never consumes source text.
 - [ ] Syntax colors for Rust and Java are independent of addition/deletion markers.
 - [ ] Keep unsaved state and cursor placement coherent while highlights refresh.

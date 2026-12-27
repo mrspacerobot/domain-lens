@@ -16,6 +16,7 @@ Likely areas: src/cache/store.rs, src/cache/publish.rs. These paths are proposed
 ## Acceptance criteria
 
 - [ ] Write complete revisions atomically and retain current/previous accepted revisions.
+- [ ] Store revisions under $XDG_CACHE_HOME/domain-lens, or ~/.cache/domain-lens when that variable is unset, and never inside the repository.
 - [ ] Serialize imports and check expected revision inside the publication lock, including explicit first publication.
 - [ ] Recover safely after interrupted writes or corrupt/incomplete revisions.
 - [ ] Make open-review leases and publication locks available to later eviction work; provide explicit-file operation for cache-restricted environments.

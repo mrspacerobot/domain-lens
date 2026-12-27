@@ -16,6 +16,7 @@ Likely areas: src/analysis/rust.rs, fixtures/rust/. These paths are proposed imp
 ## Acceptance criteria
 
 - [ ] Extract functions, methods, traits, implementations, receivers, declared parameter/return types, generics, and source ranges.
+- [ ] Extract declared fields of structs and enum variants with their types, for the contract comparison in DL-34.
 - [ ] Record imports and syntactic call sites; keep trait dispatch, macros, and unresolved calls explicitly unresolved where appropriate.
 - [ ] Distinguish missing type information from language-defined implicit return behavior.
 - [ ] Publish partial-coverage diagnostics instead of inventing expanded macro or inferred type results.

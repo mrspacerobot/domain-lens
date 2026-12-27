@@ -16,6 +16,7 @@ Likely areas: src/watch/, src/review/refresh.rs. These paths are proposed implem
 ## Acceptance criteria
 
 - [ ] Refresh inventory, source fingerprints, branch context, and accepted revisions outside the input/render loop.
+- [ ] Keep refresh working when Linux file-watch limits are reached, or files change without watch events, by falling back to a bounded periodic check.
 - [ ] Distinguish current, stale, missing, incomplete, and freshness-unknown explanations.
 - [ ] Preserve selection and unsaved buffers; external file changes use existing recovery controls.
 - [ ] Context changes stop the old flow being shown as current; refresh alone does not launch an agent.
