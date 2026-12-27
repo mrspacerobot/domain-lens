@@ -37,6 +37,14 @@ pub struct SymbolId {
     pub scope: Vec<String>,
     pub kind: SymbolKind,
     pub name: SymbolName,
-    /// Separates symbols that otherwise match, such as Java overloads.
+    /// Declared parameter types of a Java method or constructor, such as
+    /// `(String,int)`. `None` for everything else, whatever its siblings are.
     pub signature: Option<String>,
+}
+
+impl SymbolId {
+    pub(super) fn needs_signature(&self) -> bool {
+        let callable = matches!(self.kind, SymbolKind::Method | SymbolKind::Constructor);
+        self.language == Language::Java && callable
+    }
 }

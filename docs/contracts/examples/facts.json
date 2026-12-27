@@ -19,6 +19,7 @@
         "status": "analyzed"
       },
       "language": "rust",
+      "package": null,
       "declarations": [
         {
           "symbol": {
@@ -96,6 +97,7 @@
         "reason": "no analyzer for this language"
       },
       "language": null,
+      "package": null,
       "declarations": [],
       "imports": [],
       "call_sites": []

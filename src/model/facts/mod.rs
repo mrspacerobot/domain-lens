@@ -6,9 +6,11 @@ mod document;
 mod symbol;
 
 pub use declaration::{
-    Callable, Declaration, DeclarationDetail, DeclarationError, Field, Parameter, TypeFact, Variant,
+    Callable, Declaration, DeclarationDetail, DeclarationError, Field, Parameter, Supertypes,
+    TypeFact, Variant,
 };
 pub use document::{
-    Analyzer, CallSite, Coverage, FactDocument, FileFacts, Import, ResolvedCall, SourceSide,
+    Analyzer, CallSite, Coverage, FactDocument, FileFacts, Import, Package, ResolvedCall,
+    SourceSide,
 };
 pub use symbol::{Language, SymbolId, SymbolKind, SymbolName};

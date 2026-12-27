@@ -43,6 +43,17 @@ pub struct Variant {
     pub fields: Vec<Field>,
 }
 
+/// Types named in a declaration header, as written and unresolved.
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct Supertypes {
+    /// A Java class's superclass, Java superinterfaces of an interface, or
+    /// Rust supertraits.
+    pub extends: Vec<String>,
+    /// The interfaces of a Java class, record or enum.
+    pub implements: Vec<String>,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct Callable {
@@ -74,21 +85,34 @@ pub enum DeclarationDetail {
     },
     Enum {
         type_parameters: Vec<String>,
+        supertypes: Supertypes,
+        /// Rust variants or Java constants.
         variants: Vec<Variant>,
+        /// Fields declared beside the constants of a Java enum.
+        fields: Vec<Field>,
     },
     Record {
         type_parameters: Vec<String>,
+        supertypes: Supertypes,
+        /// The header components, which form the canonical constructor.
+        components: Vec<Field>,
+        /// Other fields declared in the body.
         fields: Vec<Field>,
     },
     Class {
         type_parameters: Vec<String>,
+        supertypes: Supertypes,
         fields: Vec<Field>,
     },
     Trait {
         type_parameters: Vec<String>,
+        supertypes: Supertypes,
     },
     Interface {
         type_parameters: Vec<String>,
+        supertypes: Supertypes,
+        /// Declared constants.
+        fields: Vec<Field>,
     },
     Implementation {
         type_parameters: Vec<String>,
@@ -113,7 +137,8 @@ impl DeclarationDetail {
     }
 }
 
-/// One declaration. Its symbol kind always matches its detail.
+/// One declaration. Its symbol kind matches its detail, and it has a symbol
+/// signature exactly when it is a Java method or constructor.
 #[derive(Clone, Debug, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
 #[serde(try_from = "DeclarationWire", into = "DeclarationWire")]
 pub struct Declaration {
@@ -125,12 +150,17 @@ pub struct Declaration {
 #[derive(Debug, PartialEq, Eq)]
 pub enum DeclarationError {
     KindMismatch,
+    SignatureRule,
 }
 
 impl Display for DeclarationError {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::KindMismatch => write!(f, "symbol kind does not match the declaration detail"),
+            Self::SignatureRule => write!(
+                f,
+                "a symbol signature is required for Java methods and constructors and for nothing else"
+            ),
         }
     }
 }
@@ -145,6 +175,9 @@ impl Declaration {
     ) -> Result<Self, DeclarationError> {
         if symbol.kind != detail.kind() {
             return Err(DeclarationError::KindMismatch);
+        }
+        if symbol.signature.is_some() != symbol.needs_signature() {
+            return Err(DeclarationError::SignatureRule);
         }
         Ok(Self {
             symbol,

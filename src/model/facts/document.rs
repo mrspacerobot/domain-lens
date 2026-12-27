@@ -40,6 +40,8 @@ pub struct FileFacts {
     pub coverage: Coverage,
     /// Absent for a language the analyzer does not support.
     pub language: Option<Language>,
+    /// The Java package declaration. `None` for the unnamed package and for Rust.
+    pub package: Option<Package>,
     pub declarations: Vec<Declaration>,
     pub imports: Vec<Import>,
     pub call_sites: Vec<CallSite>,
@@ -54,6 +56,14 @@ pub enum Coverage {
     Unsupported { reason: String },
     Failed { reason: String },
     Skipped { reason: String },
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct Package {
+    /// The package name as written, without the keyword and semicolon.
+    pub name: String,
+    pub range: SourceCodeRange,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
