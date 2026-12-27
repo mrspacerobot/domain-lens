@@ -1,6 +1,6 @@
 # DL-36: Add systems, flow, and code zoom levels to the viewer
 
-Status: draft, not yet published on GitHub; implementation has not started.
+Status: published as [#36](https://github.com/mrspacerobot/domain-lens/issues/36); implementation has not started.
 Milestone: M4 | Suggested size: M | Type: implementation
 Depends on: [DL-12](dl-12-build-the-flow-viewer-and-source-navigation.md), [DL-13](dl-13-connect-changed-file-navigation-and-staged-detail-to-the-viewer.md), [DL-34](dl-34-compare-declared-contracts-between-the-baseline-and-current-source.md), [DL-35](dl-35-add-systems-to-the-flow-format-and-keep-their-grouping.md)
 Spec: [SPEC.md](../../SPEC.md), sections 1, 2, 9.

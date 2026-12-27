@@ -1,6 +1,6 @@
 # DL-37: Package Domain Lens as a Herdr plugin
 
-Status: draft, not yet published on GitHub; implementation has not started.
+Status: published as [#37](https://github.com/mrspacerobot/domain-lens/issues/37); implementation has not started.
 Milestone: M5 | Suggested size: M | Type: implementation
 Depends on: [DL-28](dl-28-refresh-disk-git-and-accepted-flows-without-losing-buffers.md), [DL-32](dl-32-validate-the-complete-workflow-inside-a-herdr-pane.md), [DL-36](dl-36-add-systems-flow-and-code-zoom-levels-to-the-viewer.md), [DL-40](dl-40-let-the-agent-flag-where-the-developer-should-look.md)
 Spec: [SPEC.md](../../SPEC.md), sections 4, 5.

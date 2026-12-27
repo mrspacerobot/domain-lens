@@ -1,6 +1,6 @@
 # DL-40: Let the agent flag where the developer should look
 
-Status: draft, not yet published on GitHub; implementation has not started.
+Status: published as [#40](https://github.com/mrspacerobot/domain-lens/issues/40); implementation has not started.
 Milestone: M4 | Suggested size: M | Type: implementation
 Depends on: [DL-36](dl-36-add-systems-flow-and-code-zoom-levels-to-the-viewer.md), [DL-39](dl-39-define-the-review-catalog-and-import-a2ui-surfaces.md)
 Spec: [SPEC.md](../../SPEC.md), sections 1, 2, 4, 6, 9.

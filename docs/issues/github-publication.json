@@ -166,6 +166,41 @@
       "number": 33,
       "url": "https://github.com/mrspacerobot/domain-lens/issues/33",
       "title": "DL-33: Package the first Windows build and document the complete demo"
+    },
+    "DL-34": {
+      "number": 34,
+      "url": "https://github.com/mrspacerobot/domain-lens/issues/34",
+      "title": "DL-34: Compare declared contracts between the baseline and current source"
+    },
+    "DL-35": {
+      "number": 35,
+      "url": "https://github.com/mrspacerobot/domain-lens/issues/35",
+      "title": "DL-35: Add systems to the flow format and keep their grouping"
+    },
+    "DL-36": {
+      "number": 36,
+      "url": "https://github.com/mrspacerobot/domain-lens/issues/36",
+      "title": "DL-36: Add systems, flow, and code zoom levels to the viewer"
+    },
+    "DL-37": {
+      "number": 37,
+      "url": "https://github.com/mrspacerobot/domain-lens/issues/37",
+      "title": "DL-37: Package Domain Lens as a Herdr plugin"
+    },
+    "DL-38": {
+      "number": 38,
+      "url": "https://github.com/mrspacerobot/domain-lens/issues/38",
+      "title": "DL-38: Prototype an A2UI review surface in the terminal"
+    },
+    "DL-39": {
+      "number": 39,
+      "url": "https://github.com/mrspacerobot/domain-lens/issues/39",
+      "title": "DL-39: Define the review catalog and import A2UI surfaces"
+    },
+    "DL-40": {
+      "number": 40,
+      "url": "https://github.com/mrspacerobot/domain-lens/issues/40",
+      "title": "DL-40: Let the agent flag where the developer should look"
     }
   }
 }

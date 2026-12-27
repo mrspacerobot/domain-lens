@@ -1,6 +1,6 @@
 # DL-35: Add systems to the flow format and keep their grouping
 
-Status: draft, not yet published on GitHub; implementation has not started.
+Status: published as [#35](https://github.com/mrspacerobot/domain-lens/issues/35); implementation has not started.
 Milestone: M4 | Suggested size: M | Type: implementation
 Depends on: [DL-02](dl-02-define-versioned-review-source-fact-and-flow-contracts.md), [DL-22](dl-22-validate-flow-documents-and-adapt-the-original-fixture.md)
 Spec: [SPEC.md](../../SPEC.md), sections 2, 4, 6.

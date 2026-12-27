@@ -2,7 +2,7 @@
 
 [SPEC.md](SPEC.md) defines product behavior. [GitHub issues](https://github.com/mrspacerobot/domain-lens/issues) track implementation scope, dependencies, acceptance evidence, and status. This roadmap records milestone goals and sequencing; it does not duplicate issue progress.
 
-The [issue index](docs/issues/README.md) maps DL-01 through DL-33 to GitHub and lists DL-34 through DL-40, which are drafts and not yet published. Local issue bodies are planning snapshots; use the current GitHub issue when selecting work. [Working with Codex](docs/CODEX_WORKFLOW.md) provides the task handoff template.
+The [issue index](docs/issues/README.md) maps DL-01 through DL-40 to GitHub. Local issue bodies are planning snapshots; use the current GitHub issue when selecting work. [Working with Codex](docs/CODEX_WORKFLOW.md) provides the task handoff template.
 
 ## Starting point and sequence
 

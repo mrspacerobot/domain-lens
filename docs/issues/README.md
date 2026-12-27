@@ -1,6 +1,6 @@
 # GitHub implementation issues
 
-DL-01 through DL-33 of the [implementation plan](../../PLANS.md) are published in [mrspacerobot/domain-lens](https://github.com/mrspacerobot/domain-lens/issues). The table maps local planning IDs to actual GitHub issue numbers. The individual files preserve the original planning snapshots; GitHub owns current issue scope, dependencies, acceptance evidence, and status. Implementation had not started when these snapshots were published on 2026-10-29.
+All 40 issues for the [implementation plan](../../PLANS.md) are published in [mrspacerobot/domain-lens](https://github.com/mrspacerobot/domain-lens/issues). The table maps local planning IDs to actual GitHub issue numbers. The individual files preserve the original planning snapshots; GitHub owns current issue scope, dependencies, acceptance evidence, and status. Implementation had not started when these snapshots were published on 2026-10-29.
 
 Each issue has one outcome, dependencies, acceptance criteria, focused validation, and an explicit boundary. S means a narrow change or validation pass; M means one coherent implementation change. These are relative scope labels, not time estimates. Split an M issue before implementation if its discovery shows that it cannot remain a reviewable change.
 
@@ -41,22 +41,17 @@ Each published issue includes scope, acceptance criteria, focused validation, an
 | DL-31 | [Validate Windows Terminal behavior and failure recovery](dl-31-validate-windows-terminal-behavior-and-failure-recovery.md) | M5 | M | DL-06, DL-13, DL-28, DL-29 | [#31](https://github.com/mrspacerobot/domain-lens/issues/31) |
 | DL-32 | [Validate the complete workflow inside a Herdr pane](dl-32-validate-the-complete-workflow-inside-a-herdr-pane.md) | M5 | S | DL-27, DL-30, DL-31 | [#32](https://github.com/mrspacerobot/domain-lens/issues/32) |
 | DL-33 | [Package the first Windows build and document the complete demo](dl-33-package-the-first-windows-build-and-document-the-complete-demo.md) | M5 | M | DL-21, DL-27, DL-30, DL-32 | [#33](https://github.com/mrspacerobot/domain-lens/issues/33) |
+| DL-34 | [Compare declared contracts between the baseline and current source](dl-34-compare-declared-contracts-between-the-baseline-and-current-source.md) | M3 | M | DL-11, DL-17, DL-18, DL-19 | [#34](https://github.com/mrspacerobot/domain-lens/issues/34) |
+| DL-35 | [Add systems to the flow format and keep their grouping](dl-35-add-systems-to-the-flow-format-and-keep-their-grouping.md) | M4 | M | DL-02, DL-22 | [#35](https://github.com/mrspacerobot/domain-lens/issues/35) |
+| DL-36 | [Add systems, flow, and code zoom levels to the viewer](dl-36-add-systems-flow-and-code-zoom-levels-to-the-viewer.md) | M4 | M | DL-12, DL-13, DL-34, DL-35 | [#36](https://github.com/mrspacerobot/domain-lens/issues/36) |
+| DL-37 | [Package Domain Lens as a Herdr plugin](dl-37-package-domain-lens-as-a-herdr-plugin.md) | M5 | M | DL-28, DL-32, DL-36, DL-40 | [#37](https://github.com/mrspacerobot/domain-lens/issues/37) |
+| DL-38 | [Prototype an A2UI review surface in the terminal](dl-38-prototype-an-a2ui-review-surface-in-the-terminal.md) | M0 | S | DL-01, DL-02 | [#38](https://github.com/mrspacerobot/domain-lens/issues/38) |
+| DL-39 | [Define the review catalog and import A2UI surfaces](dl-39-define-the-review-catalog-and-import-a2ui-surfaces.md) | M4 | M | DL-22, DL-36, DL-38 | [#39](https://github.com/mrspacerobot/domain-lens/issues/39) |
+| DL-40 | [Let the agent flag where the developer should look](dl-40-let-the-agent-flag-where-the-developer-should-look.md) | M4 | M | DL-36, DL-39 | [#40](https://github.com/mrspacerobot/domain-lens/issues/40) |
 
-## Drafts not yet published
+## Scope updates
 
-These were added on 2026-12-28 for the systems view, contract changes, review flags, A2UI, and Herdr plugin. They have no GitHub issues yet.
-
-| ID | Local body | Milestone | Size | Depends on |
-|---|---|---|---|---|
-| DL-34 | [Compare declared contracts between the baseline and current source](dl-34-compare-declared-contracts-between-the-baseline-and-current-source.md) | M3 | M | DL-11, DL-17, DL-18, DL-19 |
-| DL-35 | [Add systems to the flow format and keep their grouping](dl-35-add-systems-to-the-flow-format-and-keep-their-grouping.md) | M4 | M | DL-02, DL-22 |
-| DL-36 | [Add systems, flow, and code zoom levels to the viewer](dl-36-add-systems-flow-and-code-zoom-levels-to-the-viewer.md) | M4 | M | DL-12, DL-13, DL-34, DL-35 |
-| DL-37 | [Package Domain Lens as a Herdr plugin](dl-37-package-domain-lens-as-a-herdr-plugin.md) | M5 | M | DL-28, DL-32, DL-36, DL-40 |
-| DL-38 | [Prototype an A2UI review surface in the terminal](dl-38-prototype-an-a2ui-review-surface-in-the-terminal.md) | M0 | S | DL-01, DL-02 |
-| DL-39 | [Define the review catalog and import A2UI surfaces](dl-39-define-the-review-catalog-and-import-a2ui-surfaces.md) | M4 | M | DL-22, DL-36, DL-38 |
-| DL-40 | [Let the agent flag where the developer should look](dl-40-let-the-agent-flag-where-the-developer-should-look.md) | M4 | M | DL-36, DL-39 |
-
-Published issues that need a scope update before work starts on them:
+DL-34 through DL-40 were added on 2026-12-28 for the systems view, contract changes, review flags, A2UI, and Herdr plugin. These earlier issues need a scope update before work starts on them:
 
 - DL-02: flags, systems, and the A2UI data model belong in the shared contracts.
 - DL-17 and DL-18: declared fields are needed for contract changes, unless DL-34 adds them.

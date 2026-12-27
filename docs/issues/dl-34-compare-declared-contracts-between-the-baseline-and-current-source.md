@@ -1,6 +1,6 @@
 # DL-34: Compare declared contracts between the baseline and current source
 
-Status: draft, not yet published on GitHub; implementation has not started.
+Status: published as [#34](https://github.com/mrspacerobot/domain-lens/issues/34); implementation has not started.
 Milestone: M3 | Suggested size: M | Type: implementation
 Depends on: [DL-11](dl-11-load-baseline-current-staged-and-deleted-file-representations.md), [DL-17](dl-17-extract-rust-declarations-and-candidate-call-sites.md), [DL-18](dl-18-extract-java-declarations-and-candidate-call-sites.md), [DL-19](dl-19-expand-analysis-into-relevant-unchanged-source.md)
 Spec: [SPEC.md](../../SPEC.md), sections 2, 4, 9.

@@ -1,6 +1,6 @@
 # DL-39: Define the review catalog and import A2UI surfaces
 
-Status: draft, not yet published on GitHub; implementation has not started.
+Status: published as [#39](https://github.com/mrspacerobot/domain-lens/issues/39); implementation has not started.
 Milestone: M4 | Suggested size: M | Type: implementation
 Depends on: [DL-22](dl-22-validate-flow-documents-and-adapt-the-original-fixture.md), [DL-36](dl-36-add-systems-flow-and-code-zoom-levels-to-the-viewer.md), [DL-38](dl-38-prototype-an-a2ui-review-surface-in-the-terminal.md)
 Spec: [SPEC.md](../../SPEC.md), sections 4, 6, 9.
