@@ -1,0 +1,206 @@
+{
+  "schema_version": 1,
+  "revision_id": "fixture-revision-002",
+  "expected": {
+    "kind": "existing",
+    "revision_id": "fixture-revision-001"
+  },
+  "context": {
+    "schema_version": 1,
+    "context_id": "fixture-context-001",
+    "repository": {
+      "common_dir": "/fixture/domain-lens/.git"
+    },
+    "worktree": {
+      "root": "/fixture/domain-lens",
+      "branch": {
+        "kind": "named",
+        "name": "feature/example-review"
+      }
+    },
+    "selected_target": "main",
+    "resolved_baseline": "0123456789abcdef0123456789abcdef01234567"
+  },
+  "snapshot": {
+    "snapshot_id": "fixture-snapshot-001",
+    "head": "89abcdef0123456789abcdef0123456789abcdef"
+  },
+  "inventory": [
+    {
+      "base": {
+        "state": "present",
+        "file": {
+          "path": {
+            "kind": "portable",
+            "path": "src/a.rs"
+          },
+          "content_id": "a1",
+          "mode": "regular",
+          "content": "text"
+        }
+      },
+      "head": {
+        "state": "present",
+        "file": {
+          "path": {
+            "kind": "portable",
+            "path": "src/a.rs"
+          },
+          "content_id": "a1",
+          "mode": "regular",
+          "content": "text"
+        }
+      },
+      "index": {
+        "state": "present",
+        "file": {
+          "path": {
+            "kind": "portable",
+            "path": "src/a.rs"
+          },
+          "content_id": "a2",
+          "mode": "regular",
+          "content": "text"
+        }
+      },
+      "worktree": {
+        "state": "present",
+        "file": {
+          "path": {
+            "kind": "portable",
+            "path": "src/a.rs"
+          },
+          "content_id": "a3",
+          "mode": "regular",
+          "content": "text"
+        }
+      }
+    },
+    {
+      "base": {
+        "state": "absent"
+      },
+      "head": {
+        "state": "absent"
+      },
+      "index": {
+        "state": "absent"
+      },
+      "worktree": {
+        "state": "present",
+        "file": {
+          "path": {
+            "kind": "portable",
+            "path": "assets/logo.png"
+          },
+          "content_id": "f1",
+          "mode": "regular",
+          "content": "binary"
+        }
+      }
+    }
+  ],
+  "producer": {
+    "harness": "claude-code",
+    "agent": null
+  },
+  "accepted_at_unix_seconds": 1798416000,
+  "flow": {
+    "schema_version": 2,
+    "generation_context": "fixture-context-001",
+    "flags": [
+      {
+        "id": "snowfall-unit",
+        "level": "look_first",
+        "kind": "risk",
+        "origin": "code_review_agent",
+        "flow": "ski-report",
+        "node": "service",
+        "path": "examples/ski_flow.py",
+        "source": {
+          "path": "examples/ski_flow.py",
+          "line_start": 22,
+          "line_end": 22
+        },
+        "reason": "fetch returns a plain int, so a change of unit would go unnoticed."
+      },
+      {
+        "id": "settings-default",
+        "level": "check",
+        "kind": "question",
+        "origin": "implementing_agent",
+        "path": "config/settings.toml",
+        "reason": "The spec did not say whether the timeout default may change."
+      }
+    ],
+    "flows": [
+      {
+        "id": "ski-report",
+        "label": "Ski report request",
+        "systems": [
+          {
+            "id": "report",
+            "label": "Ski report",
+            "kind": "internal"
+          },
+          {
+            "id": "weather",
+            "label": "Weather provider",
+            "kind": "external"
+          }
+        ],
+        "nodes": [
+          {
+            "id": "service",
+            "label": "SnowService",
+            "role": "component",
+            "system": "report",
+            "source": {
+              "path": "examples/ski_flow.py",
+              "symbol": "SnowService.report",
+              "line_start": 21,
+              "line_end": 23
+            }
+          },
+          {
+            "id": "legacy",
+            "label": "RequestHandler",
+            "source": {
+              "path": "examples/ski_flow.py",
+              "symbol": "RequestHandler"
+            }
+          },
+          {
+            "id": "api",
+            "label": "Weather API",
+            "system": "weather",
+            "external": true
+          },
+          {
+            "id": "browser",
+            "label": "Browser"
+          }
+        ],
+        "edges": [
+          {
+            "from": "service",
+            "to": "api",
+            "kind": "call",
+            "interface": "fetch",
+            "inputs": [
+              {
+                "name": "resort",
+                "type": "str"
+              }
+            ],
+            "output": {
+              "type": "unknown"
+            },
+            "confidence": "inferred",
+            "evidence": []
+          }
+        ]
+      }
+    ]
+  }
+}

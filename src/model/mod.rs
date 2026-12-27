@@ -7,6 +7,7 @@
 pub mod facts;
 pub mod flow;
 pub mod review;
+pub mod revision;
 mod text;
 mod version;
 

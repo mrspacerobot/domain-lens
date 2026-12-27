@@ -10,7 +10,9 @@ validated_text!(
     "a non-blank flow ID"
 );
 validated_text!(
-    /// Unique among the systems of one flow.
+    /// Names one system across the whole document: flows that share an ID mean
+    /// the same system and give it the same label and kind. An ID does not
+    /// repeat within one flow. Import validation checks both rules.
     SystemId,
     is_present,
     "a non-blank system ID"
