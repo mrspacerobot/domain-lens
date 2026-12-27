@@ -39,6 +39,18 @@ Report actual results and unavailable prerequisites. Headless checks do not esta
 - When committing, use an imperative subject ending in the issue number, for example `Add source loading (#7)`; explain why in the body when useful.
 - Update relevant guidance and documentation when a project decision changes. Report failed or unrun checks and their impact.
 
+## Code review
+
+These block a merge:
+
+1. Source is lost or altered in a way the developer did not ask for.
+2. A deleted-line annotation is saved as source.
+3. An old flow is shown as current.
+
+So do these: a changed file is missing from the inventory; a guess or unavailable analysis is presented as fact (including "no contract changes" for something not compared); the review baseline moves without an explicit reset; a check is reported as passing when it was not run.
+
+Each finding names the input, what happens, and what should happen. Label other remarks as non-blocking and keep them brief; they do not hold up the merge.
+
 ## Source safety and references
 
 Preserve prototypes/, examples/, and example-flow.json until replacements are validated. Use disposable temporary fixtures for source-writing and Git-state checks; never exercise saving against the original examples. Generated task flows belong outside the repository. Do not modify user-level agent settings.

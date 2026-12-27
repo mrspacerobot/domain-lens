@@ -5,7 +5,7 @@
     "DL-01": {
       "number": 1,
       "url": "https://github.com/mrspacerobot/domain-lens/issues/1",
-      "title": "DL-01: Bootstrap the Rust workspace and repeatable Windows checks"
+      "title": "DL-01: Bootstrap the Rust workspace and repeatable Linux checks"
     },
     "DL-02": {
       "number": 2,
@@ -155,7 +155,7 @@
     "DL-31": {
       "number": 31,
       "url": "https://github.com/mrspacerobot/domain-lens/issues/31",
-      "title": "DL-31: Validate Windows Terminal behavior and failure recovery"
+      "title": "DL-31: Validate Linux terminal behavior and failure recovery"
     },
     "DL-32": {
       "number": 32,
@@ -165,7 +165,7 @@
     "DL-33": {
       "number": 33,
       "url": "https://github.com/mrspacerobot/domain-lens/issues/33",
-      "title": "DL-33: Package the first Windows build and document the complete demo"
+      "title": "DL-33: Package the first Linux build and document the complete demo"
     },
     "DL-34": {
       "number": 34,

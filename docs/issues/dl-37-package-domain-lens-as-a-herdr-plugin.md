@@ -9,6 +9,18 @@ Spec: [SPEC.md](../../SPEC.md), sections 4, 5.
 
 Open Domain Lens next to the agent from inside Herdr, on the correct worktree.
 
+## Mockups
+
+Drawn, not a running app. The acceptance criteria win where they differ.
+
+Side pane beside the agent:
+
+![Side pane beside the agent, mockup](../mockups/side-pane.png)
+
+Full tab, with flags on the agent's sidebar row:
+
+![Full tab, with flags on the agent's sidebar row, mockup](../mockups/zoom-1-systems.png)
+
 ## Scope
 
 Likely areas: integrations/herdr/herdr-plugin.toml, integrations/herdr/, docs/. These paths are proposed implementation locations, not a claim that those modules already exist. Keep the change within this issue; update the paths if the accepted architecture requires it.

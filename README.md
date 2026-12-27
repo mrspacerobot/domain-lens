@@ -9,17 +9,22 @@ An early exploration of an agent-independent terminal tool for understanding a s
 - [Research](RESEARCH.md): Rust libraries, Git, temporary caches and agent integration.
 - [Example flow](example-flow.json): a fictional ski weather example.
 - [Example code](examples/ski_flow.py): the fictional classes used by the prototype.
-- [Prototype references](prototypes/README.md): Python Textual editor, Windows terminal viewer and color previews. Retained as references until the Rust replacements are validated.
+- [Mockups](docs/mockups/README.md): the intended systems, flow, and code views, and the Herdr side pane.
+- [Prototype references](prototypes/README.md): Python Textual editor, Windows-only terminal viewer and color previews. Retained as references until the Rust replacements are validated.
 
 ## Build the Rust workspace
 
 The Rust app currently provides help and version output only. The terminal UI, editor, analyzer, and Git integration are future issues.
 
-Install [Rust through rustup](https://rust-lang.org/tools/install/) and use the stable toolchain with rustfmt and Clippy (selected by rust-toolchain.toml). The package uses Rust edition 2024, requiring Rust 1.85 or newer. On Windows, use the native MSVC toolchain and install the Visual Studio Build Tools **Desktop development with C++** workload, including an appropriate Windows SDK. Restart the terminal after installation so Cargo is on PATH.
+Linux is the first development and validation platform; Windows and macOS are later targets. On Linux you need:
+
+- [Rust through rustup](https://rust-lang.org/tools/install/), using the stable toolchain with rustfmt and Clippy that rust-toolchain.toml selects. The package uses Rust edition 2024, which requires Rust 1.85 or newer.
+- A C compiler available as `cc`, such as GCC or Clang, with the C library development files. Cargo needs it to link today, and the Tree-sitter grammars planned for later issues will compile C.
+- Git, to clone the repository.
 
 From a clean checkout:
 
-```powershell
+```sh
 git clone https://github.com/mrspacerobot/domain-lens.git
 cd domain-lens
 rustc --version
@@ -31,28 +36,31 @@ cargo run --locked -- --version
 
 Run project checks from the repository root:
 
-```powershell
+```sh
 cargo fmt --check
 cargo check --locked
 cargo test --locked
 cargo clippy --locked --all-targets -- -D warnings
 ```
 
-For an optimized binary, run `cargo build --locked --release`. Windows produces `target/release/domain-lens.exe`; macOS produces `target/release/domain-lens`. Build on the target OS initially. macOS builds and interactive terminal behavior have not been verified.
+For an optimized binary, run `cargo build --locked --release`; on Linux it is written to `target/release/domain-lens`.
 
-The bootstrap has no third-party Rust dependencies. Keep Cargo.lock tracked as dependencies are introduced. See the [bootstrap evidence](docs/validation/dl-01-bootstrap.md) for actual checks and missing prerequisites on this machine.
+A Windows build was checked once, on 2026-10-30. Windows is not a current target, and macOS has not been verified.
+
+The bootstrap has no third-party Rust dependencies. Keep Cargo.lock tracked as dependencies are introduced. See the [bootstrap evidence](docs/validation/dl-01-bootstrap.md) for the checks actually run (including that Windows build), the machines they ran on, and what remains unverified.
 
 ## Try the prototype
 
-Requires Python. From this directory, install the prototype dependency in your Python environment, then run:
+Linux is the first platform. The prototype requires Python. From this directory, run:
 
-```powershell
-python -m pip install -r requirements-prototype.txt
-python prototypes/map-flow-editor.py
+```sh
+python3 -m venv .venv
+.venv/bin/pip install -r requirements-prototype.txt
+.venv/bin/python prototypes/map-flow-editor.py
 ```
 
 Click a component and edit the fictional code on the right. **Ctrl+S saves to the real example file**; Ctrl+Q quits. The prototype checks whether a file changed on disk before overwriting it. It is an experiment, not a complete editor.
 
-Run `python prototypes/map-flow-tui.py` for the earlier Windows-only viewer; use `--ascii` if box-drawing characters are unsupported. `FLOW_EXPLORER_ROOT` can override the project root. The prototypes use a fixed example and are not connected to live agent activity.
+The earlier viewer, `prototypes/map-flow-tui.py`, is interactive only on Windows. On Linux, `python3 prototypes/map-flow-tui.py --snapshot` prints one frame; use `--ascii` if box-drawing characters are unsupported. `FLOW_EXPLORER_ROOT` can override the project root. The prototypes use a fixed example and are not connected to live agent activity.
 
 The Rust workspace is a CLI skeleton. Agent skills, syntax highlighting, inline Git change highlights and a temporary flow cache remain proposed work. The current proposal uses a Rust analyzer for Rust and Java source facts, with agents connecting those facts and source evidence into domain flows. Read the product spec before implementation; the prototypes remain the interaction and visual reference.

@@ -9,6 +9,14 @@ Spec: [SPEC.md](../../SPEC.md), sections 4, 6, 9.
 
 Let the agent compose the review from Domain Lens components without being able to hide a change.
 
+## Mockup
+
+Drawn, not a running app. The acceptance criteria win where they differ.
+
+SystemMap, ReviewFlags, and ContractChanges in one surface:
+
+![SystemMap, ReviewFlags, and ContractChanges in one surface, mockup](../mockups/zoom-1-systems.png)
+
 ## Scope
 
 Likely areas: catalogs/review/, src/a2ui/, src/flow/validate.rs. These paths are proposed implementation locations, not a claim that those modules already exist. Keep the change within this issue; update the paths if the accepted architecture requires it.

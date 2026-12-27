@@ -9,6 +9,22 @@ Spec: [SPEC.md](../../SPEC.md), sections 1, 2, 9.
 
 Open a review on the systems view and zoom in to the flow and the code.
 
+## Mockups
+
+Drawn, not a running app. The acceptance criteria win where they differ.
+
+Level 1, systems:
+
+![Level 1, systems, mockup](../mockups/zoom-1-systems.png)
+
+Level 2, flow:
+
+![Level 2, flow, mockup](../mockups/zoom-2-flow.png)
+
+Level 3, code:
+
+![Level 3, code, mockup](../mockups/zoom-3-code.png)
+
 ## Scope
 
 Likely areas: src/ui/systems.rs, src/ui/contracts.rs, src/ui/layout.rs, src/review/selection.rs. These paths are proposed implementation locations, not a claim that those modules already exist. Keep the change within this issue; update the paths if the accepted architecture requires it.
