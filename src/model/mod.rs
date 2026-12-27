@@ -4,6 +4,7 @@
 //! values with each other, with a snapshot or with the filesystem belong to the
 //! import validation of DL-22. Wire shapes are described in `docs/contracts/`.
 
+pub mod facts;
 pub mod review;
 mod text;
 mod version;
