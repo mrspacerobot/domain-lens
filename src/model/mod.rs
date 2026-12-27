@@ -5,6 +5,7 @@
 //! import validation of DL-22. Wire shapes are described in `docs/contracts/`.
 
 pub mod facts;
+pub mod flow;
 pub mod review;
 mod text;
 mod version;

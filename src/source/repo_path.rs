@@ -20,6 +20,11 @@ impl RepoPath {
         Ok(Self(path))
     }
 
+    /// For text that the caller has already validated as a portable path.
+    pub(super) fn from_checked(path: String) -> Self {
+        Self(path)
+    }
+
     pub fn as_str(&self) -> &str {
         &self.0
     }

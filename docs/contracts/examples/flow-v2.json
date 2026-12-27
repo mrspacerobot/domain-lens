@@ -1,0 +1,68 @@
+{
+  "schema_version": 2,
+  "generation_context": "fixture-context-001",
+  "flags": [
+    {
+      "id": "snowfall-unit",
+      "level": "look_first",
+      "kind": "risk",
+      "origin": "code_review_agent",
+      "flow": "ski-report",
+      "node": "service",
+      "path": "examples/ski_flow.py",
+      "source": { "path": "examples/ski_flow.py", "line_start": 22, "line_end": 22 },
+      "reason": "fetch returns a plain int, so a change of unit would go unnoticed."
+    },
+    {
+      "id": "settings-default",
+      "level": "check",
+      "kind": "question",
+      "origin": "implementing_agent",
+      "path": "config/settings.toml",
+      "reason": "The spec did not say whether the timeout default may change."
+    }
+  ],
+  "flows": [
+    {
+      "id": "ski-report",
+      "label": "Ski report request",
+      "systems": [
+        { "id": "report", "label": "Ski report", "kind": "internal" },
+        { "id": "weather", "label": "Weather provider", "kind": "external" }
+      ],
+      "nodes": [
+        {
+          "id": "service",
+          "label": "SnowService",
+          "role": "component",
+          "system": "report",
+          "source": {
+            "path": "examples/ski_flow.py",
+            "symbol": "SnowService.report",
+            "line_start": 21,
+            "line_end": 23
+          }
+        },
+        {
+          "id": "legacy",
+          "label": "RequestHandler",
+          "source": { "path": "examples/ski_flow.py", "symbol": "RequestHandler" }
+        },
+        { "id": "api", "label": "Weather API", "system": "weather", "external": true },
+        { "id": "browser", "label": "Browser" }
+      ],
+      "edges": [
+        {
+          "from": "service",
+          "to": "api",
+          "kind": "call",
+          "interface": "fetch",
+          "inputs": [{ "name": "resort", "type": "str" }],
+          "output": { "type": "unknown" },
+          "confidence": "inferred",
+          "evidence": []
+        }
+      ]
+    }
+  ]
+}

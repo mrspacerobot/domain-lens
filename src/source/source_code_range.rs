@@ -2,6 +2,7 @@ use std::fmt::{Display, Formatter};
 
 use std::path::{Path, PathBuf};
 
+use super::RepoPath;
 use super::portable_path::{is_invalid_native_path, is_invalid_portable_text, to_portable_text};
 
 #[derive(Clone, Debug, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
@@ -66,6 +67,11 @@ impl SourceCodeRange {
 
     pub fn path(&self) -> &Path {
         &self.path
+    }
+
+    /// The path with `/` separators, as it appears in JSON.
+    pub fn repo_path(&self) -> RepoPath {
+        RepoPath::from_checked(to_portable_text(&self.path))
     }
 
     pub fn line_start(&self) -> usize {
