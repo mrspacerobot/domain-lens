@@ -15,11 +15,15 @@ An early exploration of an agent-independent terminal tool for understanding a s
 
 The Rust app currently provides help and version output only. The terminal UI, editor, analyzer, and Git integration are future issues.
 
-Install [Rust through rustup](https://rust-lang.org/tools/install/) and use the stable toolchain with rustfmt and Clippy (selected by rust-toolchain.toml). The package uses Rust edition 2024, requiring Rust 1.85 or newer. On Windows, use the native MSVC toolchain and install the Visual Studio Build Tools **Desktop development with C++** workload, including an appropriate Windows SDK. Restart the terminal after installation so Cargo is on PATH.
+Linux is the first development and validation platform; Windows and macOS are later targets. On Linux you need:
+
+- [Rust through rustup](https://rust-lang.org/tools/install/), using the stable toolchain with rustfmt and Clippy that rust-toolchain.toml selects. The package uses Rust edition 2024, which requires Rust 1.85 or newer.
+- A C compiler available as `cc`, such as GCC or Clang, with the C library development files. Cargo needs it to link today, and the Tree-sitter grammars planned for later issues will compile C.
+- Git, to clone the repository.
 
 From a clean checkout:
 
-```powershell
+```sh
 git clone https://github.com/mrspacerobot/domain-lens.git
 cd domain-lens
 rustc --version
@@ -31,16 +35,18 @@ cargo run --locked -- --version
 
 Run project checks from the repository root:
 
-```powershell
+```sh
 cargo fmt --check
 cargo check --locked
 cargo test --locked
 cargo clippy --locked --all-targets -- -D warnings
 ```
 
-For an optimized binary, run `cargo build --locked --release`. Windows produces `target/release/domain-lens.exe`; macOS produces `target/release/domain-lens`. Build on the target OS initially. macOS builds and interactive terminal behavior have not been verified.
+For an optimized binary, run `cargo build --locked --release`; on Linux it is written to `target/release/domain-lens`.
 
-The bootstrap has no third-party Rust dependencies. Keep Cargo.lock tracked as dependencies are introduced. See the [bootstrap evidence](docs/validation/dl-01-bootstrap.md) for actual checks and missing prerequisites on this machine.
+A Windows build was checked once, on 2026-10-30. Windows is not a current target, and macOS has not been verified.
+
+The bootstrap has no third-party Rust dependencies. Keep Cargo.lock tracked as dependencies are introduced. See the [bootstrap evidence](docs/validation/dl-01-bootstrap.md) for the checks actually run (including that Windows build), the machines they ran on, and what remains unverified.
 
 ## Try the prototype
 
