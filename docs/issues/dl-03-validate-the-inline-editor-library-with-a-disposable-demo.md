@@ -2,7 +2,7 @@
 
 Status: published as [#3](https://github.com/mrspacerobot/domain-lens/issues/3); implementation has not started.
 Milestone: M0 | Suggested size: M | Type: feasibility experiment
-Depends on: [DL-01](dl-01-bootstrap-the-rust-workspace-and-repeatable-windows-checks.md), [DL-02](dl-02-define-versioned-review-source-fact-and-flow-contracts.md)
+Depends on: [DL-01](dl-01-bootstrap-the-rust-workspace-and-repeatable-linux-checks.md), [DL-02](dl-02-define-versioned-review-source-fact-and-flow-contracts.md)
 Spec: [SPEC.md](../../SPEC.md), sections 2, 8.
 
 ## Outcome
@@ -18,7 +18,7 @@ Likely areas: experiments/inline-editor/, docs/decisions/editor.md. These paths 
 - [ ] Show current source plus separately rendered deleted annotations beside a static flow, with distinct old/current line numbers.
 - [ ] Demonstrate cursor movement, selection/copy across deletion rows, paste, undo/redo, standard controls, and optional Vim controls.
 - [ ] Serialize only current source to a disposable fixture; original repository examples remain untouched.
-- [ ] Record compatible versions, Windows results, limitations, and an adopt/adapt/replace decision. If the library cannot satisfy the interaction, document a replacement design before dependent editor work.
+- [ ] Record compatible versions, Linux results, limitations, and an adopt/adapt/replace decision. If the library cannot satisfy the interaction, document a replacement design before dependent editor work.
 
 ## Validation and evidence
 

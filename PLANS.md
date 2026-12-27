@@ -6,9 +6,11 @@ The [issue index](docs/issues/README.md) maps DL-01 through DL-40 to GitHub. Loc
 
 ## Starting point and sequence
 
+Linux is the first platform, decided on 2026-12-28. Work on #1 and #2 is on the branches `issue-1-rust-workspace` and `issue-2-contracts`, not yet on `main`. The [mockups](docs/mockups/README.md) show the intended interface.
+
 As of 2026-10-29, the repository contains Python prototypes, a fixed skiing flow, research, and the product spec. Rust implementation has not started. Preserve the prototypes and example source as interaction and visual references until their replacements are validated. They are not evidence of analyzer or agent integration support.
 
-Start with [#1: Rust workspace and Windows checks](https://github.com/mrspacerobot/domain-lens/issues/1), then [#2: shared contracts](https://github.com/mrspacerobot/domain-lens/issues/2), then [#3: inline editor feasibility](https://github.com/mrspacerobot/domain-lens/issues/3). Resolve the editor adopt/adapt/replace decision before production editor work. Check actual toolchain availability in #1.
+Start with [#1: Rust workspace and Linux checks](https://github.com/mrspacerobot/domain-lens/issues/1), then [#2: shared contracts](https://github.com/mrspacerobot/domain-lens/issues/2), then [#3: inline editor feasibility](https://github.com/mrspacerobot/domain-lens/issues/3). Resolve the editor adopt/adapt/replace decision before production editor work. Check actual toolchain availability in #1.
 
 The agreed direction is editor feasibility, Rust/Java analysis, then shared skill integration, with each issue's dependencies respected. After contracts, repository/baseline work (#9-10) can proceed independently of most editor work. Rust and Java extraction (#17 and #18) share the analyzer infrastructure from #16.
 
@@ -23,7 +25,7 @@ Select one ready issue at a time and refine its details against current code and
 | M2: branch review | DL-09–14 | Real baseline and full file inventory alongside fixture flow, source navigation, staged detail | Disposable Git-state matrix; every path reachable; guarded context switches |
 | M3: Rust/Java analysis | DL-15–21, DL-34 | Consistent source facts, context expansion, before/after contract changes, correct reuse, measured performance | Hand-checked extraction and contract-change fixtures, invalidation cases, cold/warm time and memory report |
 | M4: agent handoff | DL-22–27, DL-35–36, DL-39–40 | Context/analyze/import, atomic publication, systems view and zoom levels, A2UI surfaces, review flags, exported skill, both actual harnesses | Real Codex CLI and Claude Code generation/import/view passes on the same fixture |
-| M5: release readiness | DL-28–33, DL-37 | Refresh, bounded lifecycle, merge cleanup, target-terminal behavior, reproducible Windows artifact, Herdr plugin | Race/recovery checks, actual Windows Terminal and Herdr passes, documented clean demo |
+| M5: release readiness | DL-28–33, DL-37 | Refresh, bounded lifecycle, merge cleanup, target-terminal behavior, reproducible Linux artifact, Herdr plugin | Race/recovery checks, actual Linux terminal and Herdr passes, documented clean demo |
 
 Issue dependency lists govern execution order; milestone ranges are planning groups. M2 is the earliest useful branch-review demonstration, using an explicit flow fixture. M4 adds automatically generated domain flows. DL-35, DL-39, and DL-40 should land before the skill is written in DL-25, so the skill covers systems, A2UI surfaces, and flags from the start. Resolve DL-38 before the flow import format is final. DL-37 follows the first release and does not block DL-33. First-version readiness requires M5 evidence.
 
@@ -59,7 +61,7 @@ Update GitHub for task progress. Update this roadmap when sequencing or mileston
 | Multiple worktrees and same-worktree combined review | DL-09–10, DL-14, DL-23, DL-26, DL-32 |
 | Shared skill export and actual Codex/Claude compatibility | DL-25–27 |
 | Bounded cache, manual cleanup and confirmed-merge cleanup | DL-29–30 |
-| Windows Terminal, Herdr, 80x24/140x40, mouse/keyboard, resize, ASCII | DL-12, DL-31–32 |
+| Linux terminals, Herdr, 80x24/140x40, mouse/keyboard, clipboard, resize, ASCII | DL-12, DL-31–32 |
 | Build/run instructions, repeatable checks, dependency distribution and readiness evidence | DL-01, DL-33 |
 
 ## Decisions still to resolve
@@ -68,7 +70,7 @@ Update GitHub for task progress. Update this roadmap when sequencing or mileston
 - DL-02/DL-15/DL-24: exact contracts, source coordinates, capture strategy, and CLI options.
 - DL-13: staged-content detail presentation inside the unified workspace.
 - DL-16–19: grammar coverage and bounded analysis expansion. Compiler/LSP-backed inference remains an optional later capability, not required to emit declared facts.
-- DL-34: whether declared fields are extracted there or added to DL-17/DL-18 first, and how renames are matched.
+- DL-34: how renames are matched.
 - DL-35: how systems are detected and where the developer's corrections are stored.
 - DL-38: the A2UI renderer and protocol version. The `a2ui` crate 0.3.1 does not match the current 1.0 binding syntax.
 - DL-39: the exact review catalog and how much layout freedom the agent gets.
@@ -76,4 +78,4 @@ Update GitHub for task progress. Update this roadmap when sequencing or mileston
 - DL-23/DL-29: cross-process locking/leases, finite default disk budget, and accounting for temporary data.
 - DL-30: conservative cleanup when worktrees/refs disappear or merge status is uncertain.
 
-Resolve these in their owning issue and record the outcome with evidence. Additional source languages, runtime payload capture, automatic agent launching, Git mutation controls, free-form graph drill-down beyond the three zoom levels, and macOS readiness are outside the first implementation. The Herdr plugin (DL-37) is planned after the viewer is validated in a plain Herdr pane (DL-32).
+Resolve these in their owning issue and record the outcome with evidence. Additional source languages, runtime payload capture, automatic agent launching, Git mutation controls, free-form graph drill-down beyond the three zoom levels, and Windows and macOS readiness are outside the first implementation. The Herdr plugin (DL-37) is planned after the viewer is validated in a plain Herdr pane (DL-32).

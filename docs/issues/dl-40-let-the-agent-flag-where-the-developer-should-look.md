@@ -9,6 +9,18 @@ Spec: [SPEC.md](../../SPEC.md), sections 1, 2, 4, 6, 9.
 
 Direct the developer to the risky parts of a branch first, with a reason for each.
 
+## Mockups
+
+Drawn, not a running app. The acceptance criteria win where they differ.
+
+Flags at the top of the review and on their systems:
+
+![Flags at the top of the review and on their systems, mockup](../mockups/zoom-1-systems.png)
+
+A flag's reason beside its source line:
+
+![A flag's reason beside its source line, mockup](../mockups/zoom-3-code.png)
+
 ## Scope
 
 Likely areas: src/model/, src/ui/flags.rs, src/review/flags.rs. These paths are proposed implementation locations, not a claim that those modules already exist. Keep the change within this issue; update the paths if the accepted architecture requires it.

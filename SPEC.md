@@ -301,7 +301,7 @@ Freshness/publication proposal:
 
 - The generation context captures HEAD, baseline, index state, path inventory and file fingerprints before analysis. Detect changes during capture and retry rather than presenting an inconsistent snapshot.
 - At import, compare the analysis snapshot with current state, including analyzed unchanged source and newly added/deleted paths. Reject or require regeneration when it no longer matches. Fingerprints must refer to the captured source, not be retroactively attached to an old explanation.
-- Store flows outside the repository under the OS local cache directory. Hash the canonical repository/worktree/context identities; never interpolate arbitrary agent IDs into cache paths.
+- Store flows outside the repository under the OS local cache directory: on Linux, `$XDG_CACHE_HOME/domain-lens`, or `~/.cache/domain-lens` when that variable is unset. Hash the canonical repository/worktree/context identities; never interpolate arbitrary agent IDs into cache paths.
 - Write complete revisions atomically and retain the previous accepted revision for recovery. Serialize concurrent imports and check expected revision inside the publication lock.
 - The viewer refreshes Git/file state using debounced watching or polling. Missing, incomplete, stale and freshness-unknown are distinct visible states. Watching source does not itself regenerate the explanation.
 - Derive change markers from Git and linked source ranges. If only file-level matching is available, label `file changed` rather than asserting a particular component changed.
@@ -329,21 +329,23 @@ Cache permissions must fit the agent's sandbox. Use explicitly accessible handof
 
 ## 8. Implementation proposal and checkpoints
 
-The [implementation plan](PLANS.md) expands these checkpoints into ordered milestones and [GitHub-ready issue drafts](docs/issues/README.md). It records dependencies and validation; implementation has not started.
+The [mockups](docs/mockups/README.md) show the intended look of the three zoom levels, the review tab, and the Herdr side pane.
+
+The [implementation plan](PLANS.md) expands these checkpoints into ordered milestones and [GitHub-ready issue drafts](docs/issues/README.md). It records dependencies and validation. Work on DL-01 and DL-02 has started on their own branches.
 
 Rust is the implementation language for the viewer and analyzer. Initial library candidates are Ratatui/Crossterm for the terminal UI, Edtui for editing, Tree-sitter with Rust/Java grammars for source facts, and Serde/serde_json for the exchange contracts. Use the Git CLI for repository state and comparisons initially. Pin compatible library versions after focused validation.
 
 Edtui is an editor candidate, not a settled choice. Its ability to support standard controls, optional Vim mode, and the unified editable view with read-only deleted annotations must be proved early. A separate source/diff mode is not an acceptable fallback for the agreed product interaction.
 
-Windows and the user's Herdr workflow are the first validation environment. macOS support, 80-column usability, keyboard/mouse and ASCII support remain proposed portability targets; they are not already verified.
+Linux and the user's Herdr workflow are the first development and validation environment. 80-column usability, keyboard/mouse and ASCII support are required there and are not already verified. Windows and macOS remain later portability targets.
 
 1. **Unified editing experiment:** preserve the prototype flow and palette; show a real file beside it, with editable current lines and read-only deleted annotations. Validate cursor movement, selection, paste, undo, source-range navigation and save serialization.
 2. **Branch review:** implement the complete file inventory and fixed baseline, including committed/local/new/deleted/renamed files and staged discrepancies. Ensure every changed path is reachable even without a graph.
 3. **Analyzer and real flow handoff:** validate Rust/Java fact extraction, snapshot reuse, and performance, then implement context/analyze/import and the generator instructions/skill together. Generate and review a flow for an actual small branch in each supported source language, including unchanged components and evidence.
 4. **Refresh and concurrency:** verify stale detection, branch switches, live updates without losing unsaved edits, separate worktrees and conflicting publishers.
-5. **Terminal hardening:** test Windows Terminal and a Herdr pane, narrow sizes, resize, mouse, encoding/newlines and failure recovery; then validate additional platforms.
+5. **Terminal hardening:** test Linux terminals, starting with Ghostty and Alacritty, and a Herdr pane, with narrow sizes, resize, mouse, clipboard, encoding/newlines and failure recovery; then validate additional platforms.
 
-No Rust toolchain was found on PATH during the project review. Toolchain setup, the proposed CLI and the generator skill are implementation work still to do.
+A Rust toolchain is available on the Linux development machine (cargo and rustc 1.100.1, checked on 2026-12-28). The supported toolchain version, the proposed CLI and the generator skill are implementation work still to do.
 
 ## 9. Acceptance cases
 

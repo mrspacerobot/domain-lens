@@ -16,6 +16,7 @@ Likely areas: src/cli/context.rs, src/cli/analyze.rs, src/cli/import.rs. These p
 ## Acceptance criteria
 
 - [ ] Implement context creation, Rust/Java analysis, and validated import with context/expected revision arguments.
+- [ ] Give flow import a versioned input format, so DL-39 can add A2UI surfaces without a second import command.
 - [ ] Provide stable JSON success/error structures, useful exit statuses, and human-readable help.
 - [ ] Use explicit accessible handoff paths when sandbox/cache permissions prevent normal operation.
 - [ ] Document fixed-baseline handling and fail clearly for missing Git, invalid context, stale evidence, or conflicting publication.

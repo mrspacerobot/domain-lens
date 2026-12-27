@@ -9,6 +9,14 @@ Spec: [SPEC.md](../../SPEC.md), sections 2, 4, 9.
 
 Show what changed in declared types, before and after, without relying on the agent's reading.
 
+## Mockup
+
+Drawn, not a running app. The acceptance criteria win where they differ.
+
+Systems level with the list of type changes on the right:
+
+![Systems level with the list of type changes on the right, mockup](../mockups/zoom-1-systems.png)
+
 ## Scope
 
 Likely areas: src/analysis/contracts.rs, src/model/, fixtures/contracts/. These paths are proposed implementation locations, not a claim that those modules already exist. Keep the change within this issue; update the paths if the accepted architecture requires it.
@@ -17,7 +25,7 @@ Likely areas: src/analysis/contracts.rs, src/model/, fixtures/contracts/. These 
 
 - [ ] Extract facts from the fixed review baseline and the current files with the same analyzer options, then compare them by stable symbol identity.
 - [ ] Report changed parameters, return types, and declared fields with both versions. Report new and removed declarations separately.
-- [ ] Cover fields of Rust structs and enums and of Java classes and records. DL-17 and DL-18 do not currently list fields; add them here or extend those issues first.
+- [ ] Cover fields of Rust structs and enums and of Java classes and records. DL-17 and DL-18 extract them.
 - [ ] List declarations whose body changed while the contract stayed the same.
 - [ ] List unchanged components that appear to use a changed contract, based on candidate call sites and type references. Label them as needing a check, not as broken.
 - [ ] Report files and languages that could not be compared instead of treating them as unchanged.

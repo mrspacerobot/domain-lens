@@ -10,7 +10,7 @@ A checked-in plan is a useful optional convention for longer work. Milestones sh
 
 Separate worktrees isolate independent coding tasks while retaining shared repository history. They also give Domain Lens distinct worktree contexts to review. [Codex worktrees](https://learn.chatgpt.com/docs/environments/git-worktrees)
 
-The issue-to-PR workflow emphasizes a scoped task, a prepared environment, and evidence for each acceptance criterion. Its cloud-specific setup is optional for our local Windows/Herdr workflow; the important handoff is a reviewable change with honest check results. [Issue-to-tested-PR guide](https://learn.chatgpt.com/use-cases/issue-to-tested-pr)
+The issue-to-PR workflow emphasizes a scoped task, a prepared environment, and evidence for each acceptance criterion. Its cloud-specific setup is optional for our local Linux/Herdr workflow; the important handoff is a reviewable change with honest check results. [Issue-to-tested-PR guide](https://learn.chatgpt.com/use-cases/issue-to-tested-pr)
 
 OpenAI's September 2026 guidance also cautions against bloated instructions and overly prescriptive recipes. Keep task context relevant and load supporting details only when needed. For this project, the practical consequence is a concise roadmap, provisional later issues, and detailed planning of the currently selected change. [Rethinking skills and prompts](https://developers.openai.com/blog/rethinking-skills-and-prompts-for-gpt-6-astra)
 
@@ -66,4 +66,4 @@ Use the client's default available model/reasoning settings initially and adjust
 - For source editing: serialized bytes and recovery behavior.
 - For Git: full inventory across all requested states.
 - For analysis: source-backed declared facts, uncertainty, reuse correctness, and measured performance.
-- For harness/terminal claims: actual Codex, Claude, Windows Terminal, and Herdr observations.
+- For harness/terminal claims: actual Codex, Claude, Linux terminal, and Herdr observations.

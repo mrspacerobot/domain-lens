@@ -9,6 +9,14 @@ Spec: [SPEC.md](../../SPEC.md), sections 2, 4, 6.
 
 Give every component a system, so the viewer can show the product before its details.
 
+## Mockup
+
+Drawn, not a running app. The acceptance criteria win where they differ.
+
+Systems level with components grouped into four systems:
+
+![Systems level with components grouped into four systems, mockup](../mockups/zoom-1-systems.png)
+
 ## Scope
 
 Likely areas: src/model/, src/flow/validate.rs, src/flow/systems.rs, docs/contracts/. These paths are proposed implementation locations, not a claim that those modules already exist. Keep the change within this issue; update the paths if the accepted architecture requires it.
