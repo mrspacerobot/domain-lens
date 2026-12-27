@@ -1,4 +1,6 @@
-use domain_lens::model::facts::{Coverage, Declaration, FactDocument, SymbolId, TypeFact};
+use domain_lens::model::facts::{
+    CallSite, Coverage, Declaration, FactDocument, ResolvedCall, SymbolId, SymbolParts, TypeFact,
+};
 use domain_lens::model::{DecodeError, decode};
 use serde_json::{Value, json};
 
@@ -25,10 +27,10 @@ fn unsupported_files_stay_listed_with_a_reason() {
     let facts: FactDocument = decode(FACTS).expect("example decodes");
 
     assert!(matches!(
-        facts.files[1].coverage,
+        facts.files[1].coverage(),
         Coverage::Unsupported { .. }
     ));
-    assert_eq!(facts.files[1].language, None);
+    assert_eq!(facts.files[1].language(), None);
 }
 
 #[test]
@@ -110,24 +112,158 @@ fn a_changed_java_parameter_changes_only_the_signature() {
     let after: SymbolId = serde_json::from_value(java_method(json!("(long)"))).unwrap();
 
     assert_ne!(before, after);
-    let signature = after.signature.clone();
-    assert_eq!(
-        SymbolId {
-            signature,
-            ..before
-        },
-        after
-    );
+    let mut parts = SymbolParts::from(before);
+    parts.signature = after.signature().map(str::to_owned);
+    assert_eq!(SymbolId::new(parts).unwrap(), after);
 }
 
 #[test]
 fn signatures_belong_to_java_methods_and_constructors_only() {
     assert!(declaration_of(java_method(json!("()"))).is_ok());
 
-    let missing = declaration_of(java_method(Value::Null)).unwrap_err();
-    assert!(missing.to_string().contains("symbol signature"));
-
     let mut rust = java_method(json!("()"));
     rust["language"] = json!("rust");
-    assert!(declaration_of(rust).is_err());
+    let mut class = java_method(json!("()"));
+    class["kind"] = json!("class");
+    let wrong = [
+        java_method(Value::Null),
+        java_method(json!("int")),
+        rust,
+        class,
+    ];
+    for symbol in wrong {
+        let error = serde_json::from_value::<SymbolId>(symbol.clone()).unwrap_err();
+        assert!(error.to_string().contains("symbol signature"), "{symbol}");
+    }
+}
+
+#[test]
+fn referenced_symbols_obey_the_signature_rule() {
+    let unsigned = java_method(Value::Null);
+    let call = |caller: &Value, candidates: Value, resolved: Value| {
+        json!({"range": {"path": "a.rs", "line_start": 1, "line_end": 1}, "caller": caller,
+            "callee": "f", "candidates": candidates, "resolved": resolved})
+    };
+    let resolved = json!({"target": unsigned, "resolved_by": "compiler"});
+    for site in [
+        call(&unsigned, json!([]), Value::Null),
+        call(&Value::Null, json!([unsigned]), Value::Null),
+        call(&Value::Null, json!([]), resolved),
+    ] {
+        assert!(serde_json::from_value::<CallSite>(site).is_err());
+    }
+}
+
+#[test]
+fn a_symbol_path_must_match_its_range() {
+    let mut symbol = java_method(json!("()"));
+    symbol["path"] = json!("Other.java");
+
+    let error = declaration_of(symbol).unwrap_err();
+
+    assert!(
+        error
+            .to_string()
+            .contains("differs from the declaration range")
+    );
+}
+
+#[test]
+fn blank_explanations_and_types_are_rejected() {
+    for status in ["declared", "language_implicit"] {
+        let blank = json!({"status": status, "text": " "});
+        assert!(
+            serde_json::from_value::<TypeFact>(blank).is_err(),
+            "{status}"
+        );
+    }
+    let unknown = json!({"status": "unknown", "reason": ""});
+    assert!(serde_json::from_value::<TypeFact>(unknown).is_err());
+    for status in ["partial", "unsupported", "failed", "skipped"] {
+        let blank = json!({"status": status, "reason": "  "});
+        assert!(
+            serde_json::from_value::<Coverage>(blank).is_err(),
+            "{status}"
+        );
+    }
+    let target = java_method(json!("()"));
+    let resolved = json!({"target": target, "resolved_by": ""});
+    assert!(serde_json::from_value::<ResolvedCall>(resolved).is_err());
+}
+
+fn range_in(path: &str) -> Value {
+    json!({"path": path, "line_start": 1, "line_end": 1})
+}
+
+fn assert_file_rejected(expected: &str, change: impl FnOnce(&mut Value)) {
+    let error = facts_with(|value| change(&mut value["files"][0])).unwrap_err();
+    assert!(error.to_string().contains(expected), "{expected}: {error}");
+}
+
+#[test]
+fn facts_must_come_from_their_own_file() {
+    const OTHER: &str = "points at another path";
+    assert_file_rejected(OTHER, |f| {
+        f["path"] = json!({"kind": "portable", "path": "src/other.rs"})
+    });
+    assert_file_rejected(OTHER, |f| f["imports"][0]["range"] = range_in("b.rs"));
+    assert_file_rejected(OTHER, |f| f["call_sites"][0]["range"] = range_in("b.rs"));
+    assert_file_rejected(OTHER, |f| {
+        f["call_sites"][0]["caller"]["path"] = json!("b.rs")
+    });
+    assert_file_rejected(OTHER, |f| {
+        f["language"] = json!("java");
+        f["declarations"] = json!([]);
+        f["call_sites"] = json!([]);
+        f["package"] = json!({"name": "a", "range": range_in("b.rs")});
+    });
+}
+
+#[test]
+fn facts_must_be_in_their_files_language() {
+    const FOREIGN: &str = "another language";
+    assert_file_rejected(FOREIGN, |f| f["language"] = json!("java"));
+    assert_file_rejected(FOREIGN, |f| {
+        f["package"] = json!({"name": "a", "range": range_in("src/gauge.rs")})
+    });
+}
+
+#[test]
+fn coverage_limits_what_a_file_may_carry() {
+    for status in ["analyzed", "partial"] {
+        assert_file_rejected("need a language", |f| {
+            f["coverage"] = json!({"status": status});
+            if status == "partial" {
+                f["coverage"]["reason"] = json!("r");
+            }
+            f["language"] = Value::Null;
+        });
+    }
+    for status in ["unsupported", "failed", "skipped"] {
+        assert_file_rejected("carry no facts", |f| {
+            f["coverage"] = json!({"status": status, "reason": "r"})
+        });
+    }
+}
+
+#[test]
+fn implementation_blocks_are_ordered_and_start_the_range() {
+    let block = |line| {
+        json!({"range": {"path": "a.rs", "line_start": line, "line_end": line},
+        "type_parameters": []})
+    };
+    let implementation = |blocks: Value| {
+        let symbol = json!({"language": "rust", "path": "a.rs", "scope": [],
+            "kind": "implementation", "name": "A", "signature": null});
+        let detail = json!({"kind": "implementation", "blocks": blocks, "trait_name": null});
+        let range = json!({"path": "a.rs", "line_start": 1, "line_end": 1});
+        serde_json::from_value::<Declaration>(
+            json!({"symbol": symbol, "range": range, "detail": detail}),
+        )
+    };
+
+    assert!(implementation(json!([block(1), block(3)])).is_ok());
+    assert!(implementation(json!([])).is_err());
+    assert!(implementation(json!([block(3), block(1)])).is_err());
+    assert!(implementation(json!([block(2), block(3)])).is_err());
 }

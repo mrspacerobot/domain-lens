@@ -3,6 +3,8 @@
 
 mod declaration;
 mod document;
+mod file_facts;
+mod impl_block;
 mod symbol;
 
 pub use declaration::{
@@ -10,7 +12,8 @@ pub use declaration::{
     TypeFact, Variant,
 };
 pub use document::{
-    Analyzer, CallSite, Coverage, FactDocument, FileFacts, Import, Package, ResolvedCall,
-    SourceSide,
+    Analyzer, CallSite, Coverage, FactDocument, Import, Package, ResolvedCall, SourceSide,
 };
-pub use symbol::{Language, SymbolId, SymbolKind, SymbolName};
+pub use file_facts::{FileFacts, FileFactsError, FileFactsParts};
+pub use impl_block::{ImplBlock, ImplBlocks, ImplBlocksError};
+pub use symbol::{Language, SymbolError, SymbolId, SymbolKind, SymbolName, SymbolParts};
