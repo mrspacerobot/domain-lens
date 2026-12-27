@@ -4,7 +4,7 @@ An early exploration of an agent-independent terminal tool for understanding a s
 
 - [Product spec](SPEC.md): interview-confirmed requirements and a proposed agent/worktree integration.
 - [Implementation roadmap](PLANS.md): milestone goals and sequencing. [GitHub issues](https://github.com/mrspacerobot/domain-lens/issues) track the work.
-- [Implementation guide](docs/implementation/README.md): architecture boundaries, plans for all 33 issues, and a prompt for learning with a model while writing the code yourself.
+- [Implementation guide](docs/implementation/README.md): architecture boundaries, plans for issues 1 to 33 of 40, and a prompt for learning with a model while writing the code yourself.
 - [Codex workflow](docs/CODEX_WORKFLOW.md): researched guidance for implementing and reviewing one issue at a time.
 - [Research](RESEARCH.md): Rust libraries, Git, temporary caches and agent integration.
 - [Example flow](example-flow.json): a fictional ski weather example.

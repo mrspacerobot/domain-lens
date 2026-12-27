@@ -1,6 +1,6 @@
 # Implementation guide for Domain Lens
 
-Prepared 2026-10-31 for a developer writing the code with a model acting as a tutor and reviewer. This guide covers all 33 issues. It adds implementation steps to [PLANS.md](../../PLANS.md); it does not replace the [spec](../../SPEC.md), current GitHub issues, or [repository instructions](../../AGENTS.md).
+Prepared 2026-10-31 for a developer writing the code with a model acting as a tutor and reviewer. It has plans for issues 1 to 33; 40 issues exist, and DL-34 to DL-40 have [issue text](../issues/README.md) but no plan yet. It adds implementation steps to [PLANS.md](../../PLANS.md); it does not replace the [spec](../../SPEC.md), current GitHub issues, or [repository instructions](../../AGENTS.md).
 
 ## How to use this guide
 
@@ -72,7 +72,7 @@ Git + filesystem -> review context + complete inventory -> source buffers -> UI
 4. **Keep identity tool-owned.** Repository, worktree, context, snapshot, and accepted revision are separate identities. A branch label, agent name, or arbitrary JSON path is insufficient as a cache key.
 5. **Make uncertainty representable.** Unknown type, syntactic call, candidate target, evidenced claim, stale explanation, and freshness-unknown are distinct states. Static evidence does not establish runtime behavior.
 6. **Validate at boundaries.** Private fields and a constructor do not help if derived deserialization bypasses validation. Decode a wire type and convert fallibly, or use Serde's fallible conversion support. Validate graph structure separately from filesystem/snapshot checks.
-7. **Protect source writes.** Preserve encoding/newlines, enforce worktree containment, detect external changes, retain buffers on errors, and validate replacement behavior on Windows. Metadata timestamps alone are not a reliable content comparison.
+7. **Protect source writes.** Preserve encoding/newlines, enforce worktree containment, detect external changes, retain buffers on errors, and validate replacement behavior on Linux. Metadata timestamps alone are not a reliable content comparison.
 8. **Keep slow work out of input/render.** Start with ordinary worker threads and channels where needed. Bound queues, work, retries, and cancellation. Add an async runtime only for a demonstrated requirement.
 9. **Publish complete revisions.** Check expected revision and freshness under the publication protocol. A process-local mutex cannot coordinate two CLI processes. Atomic rename alone does not implement concurrency control or multi-file transactions.
 10. **Keep scope small.** No database, plugin framework, generic repository abstraction, compiler/LSP integration, automatic agent launch, or Git mutation unless the selected issue actually needs it. Add dependencies in their owning issue and commit `Cargo.lock`.
@@ -117,9 +117,9 @@ The dependency column mirrors current GitHub on the preparation date. Numerical 
 | [DL-28](dl-28.md) | Safe background refresh | 14, 15, 23, 26 |
 | [DL-29](dl-29.md) | Bounded cache and cleanup | 20, 23, 28 |
 | [DL-30](dl-30.md) | Confirmed-merge cleanup | 09, 23, 29 |
-| [DL-31](dl-31.md) | Windows Terminal evidence | 06, 13, 28, 29 |
+| [DL-31](dl-31.md) | Linux terminal evidence | 06, 13, 28, 29 |
 | [DL-32](dl-32.md) | Herdr evidence | 27, 30, 31 |
-| [DL-33](dl-33.md) | Reproducible Windows package | 21, 27, 30, 32 |
+| [DL-33](dl-33.md) | Reproducible Linux package | 21, 27, 30, 32 |
 
 Checkpoints: #3 must settle editor feasibility before #4; #13 is the first useful branch review with a fixture flow; #21 must establish measured budgets before the skill uses them; #26/#27 require actual harnesses; #31/#32 require actual terminals. None can be replaced by a model's assurance that the design should work.
 
@@ -137,7 +137,7 @@ docs/implementation/README.md, docs/implementation/dl-XX.md,
 docs/LEARNING.md, and completed dependency handoffs.
 Inspect current code and git status before recommending changes.
 
-Display teaching in %TEMP%\domain-lens-rust-lesson.html in the browser
+Display teaching in ${XDG_RUNTIME_DIR:-/tmp}/domain-lens-rust-lesson.html, opened with xdg-open,
 for both text and voice sessions. Open it when tutoring starts or resumes.
 Update it before each step, explanation, and compiler/test review; chat
 alone is insufficient. Include this requirement in any tutor handoff.
