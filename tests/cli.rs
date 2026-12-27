@@ -1,6 +1,12 @@
-use std::process::Command;
+mod support;
 
-fn run(arguments: &[&str]) -> std::process::Output {
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Output};
+
+use support::{ISOLATION, TempDir, commit, git, init};
+
+fn run(arguments: &[&str]) -> Output {
     Command::new(env!("CARGO_BIN_EXE_domain-lens"))
         .args(arguments)
         .output()
@@ -32,10 +38,194 @@ fn version_is_shown_on_request() {
 
 #[test]
 fn invalid_arguments_fail_with_a_usage_hint() {
-    for arguments in [&["bananas"][..], &["--help", "extra"][..]] {
+    for arguments in [&["--bananas"][..], &["--help", "extra"][..]] {
         let output = run(arguments);
         assert_eq!(output.status.code(), Some(2));
         assert!(output.stdout.is_empty());
         assert!(String::from_utf8_lossy(&output.stderr).contains("--help"));
     }
+}
+
+/// Branch `feature/x` of a repository, with a private home and state directory.
+struct Fixture {
+    temp: TempDir,
+    repo: PathBuf,
+    base: String,
+}
+
+impl Fixture {
+    fn new() -> Self {
+        let temp = TempDir::new();
+        let repo = temp.path().join("my repo");
+        init(&repo);
+        let base = commit(&repo, "a.txt", "a");
+        git(&repo, &["checkout", "--quiet", "-b", "feature/x"]);
+        commit(&repo, "f.txt", "f");
+        Self { temp, repo, base }
+    }
+
+    fn command(&self, dir: &Path, arguments: &[&str]) -> Command {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_domain-lens"));
+        command
+            .current_dir(dir)
+            .args(arguments)
+            .envs(ISOLATION)
+            .env("HOME", self.temp.path().join("home"))
+            .env("XDG_STATE_HOME", self.temp.path().join("state"));
+        command
+    }
+
+    fn run(&self, arguments: &[&str]) -> Output {
+        self.command(&self.repo, arguments)
+            .output()
+            .expect("the CLI should start")
+    }
+}
+
+fn stdout(output: &Output) -> String {
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(output.status.success(), "{stderr}");
+    String::from_utf8_lossy(&output.stdout).into_owned()
+}
+
+fn failure(output: &Output) -> String {
+    assert_eq!(output.status.code(), Some(1));
+    assert!(output.stdout.is_empty());
+    String::from_utf8_lossy(&output.stderr).into_owned()
+}
+
+#[test]
+fn the_review_is_shown_and_reopened_without_a_target() {
+    let fixture = Fixture::new();
+    let repo = fixture.repo.to_str().unwrap();
+
+    let first = stdout(&fixture.run(&["--target", "main"]));
+    let parent = fixture.temp.path();
+    let again = stdout(&fixture.command(parent, &[repo]).output().unwrap());
+
+    for line in [
+        format!("Repository: {repo}/.git\n"),
+        format!("Worktree:   {repo}\n"),
+        "Branch:     feature/x\n".to_owned(),
+        "Target:     main\n".to_owned(),
+        format!("Base:       {}\n", fixture.base),
+    ] {
+        assert!(first.contains(&line), "{line:?} is missing from {first}");
+        assert!(again.contains(&line), "{line:?} is missing from {again}");
+    }
+    assert!(first.contains("Selection:  saved"));
+    assert!(again.contains("Selection:  reused"));
+    assert!(
+        fixture
+            .temp
+            .path()
+            .join("state/domain-lens/selections")
+            .is_dir()
+    );
+}
+
+#[test]
+fn a_changed_merge_base_is_offered_and_reset_adopts_it() {
+    let fixture = Fixture::new();
+    stdout(&fixture.run(&["--target", "main"]));
+    git(&fixture.repo, &["checkout", "--quiet", "main"]);
+    let main = commit(&fixture.repo, "m.txt", "m");
+    git(&fixture.repo, &["checkout", "--quiet", "feature/x"]);
+    git(&fixture.repo, &["merge", "--quiet", "--no-edit", "main"]);
+
+    let kept = stdout(&fixture.run(&["."]));
+    let reset = stdout(&fixture.run(&["--reset-base"]));
+
+    assert!(kept.contains(&format!("Base:       {}", fixture.base)));
+    assert!(kept.contains(&format!("the merge base is now {main}")));
+    assert!(reset.contains(&format!("Base:       {main}")));
+    assert!(!reset.contains("Note:"));
+}
+
+#[test]
+fn a_deleted_target_is_noted_over_readable_lines() {
+    let fixture = Fixture::new();
+    stdout(&fixture.run(&["--target", "main"]));
+    git(&fixture.repo, &["branch", "--quiet", "-D", "main"]);
+
+    let output = stdout(&fixture.run(&["."]));
+
+    assert!(output.contains(&format!("Base:       {}", fixture.base)));
+    assert!(output.contains("could not be checked"), "{output}");
+    assert!(output.contains("\n  fatal:"), "{output}");
+}
+
+#[test]
+fn state_goes_below_home_when_xdg_state_home_is_relative() {
+    let fixture = Fixture::new();
+    let mut command = fixture.command(&fixture.repo, &["--target", "main"]);
+
+    stdout(&command.env("XDG_STATE_HOME", "relative").output().unwrap());
+
+    let home = fixture.temp.path().join("home");
+    assert!(home.join(".local/state/domain-lens/selections").is_dir());
+    assert!(!fixture.repo.join("relative").exists());
+}
+
+#[test]
+fn inherited_git_variables_do_not_redirect_the_review() {
+    let fixture = Fixture::new();
+    let other = fixture.temp.path().join("other");
+    init(&other);
+    commit(&other, "o.txt", "o");
+    let other_git = other.join(".git");
+    let mut command = fixture.command(&fixture.repo, &["--target", "main"]);
+    command
+        .env("GIT_DIR", &other_git)
+        .env("GIT_WORK_TREE", &other)
+        .env("GIT_COMMON_DIR", &other_git)
+        .env("GIT_INDEX_FILE", other_git.join("index"));
+
+    let output = stdout(&command.output().unwrap());
+
+    assert!(output.contains(&format!("Worktree:   {}\n", fixture.repo.display())));
+    assert!(output.contains(&format!("Base:       {}", fixture.base)));
+}
+
+#[test]
+fn expected_failures_explain_themselves() {
+    let fixture = Fixture::new();
+    let outside = fixture.temp.path().to_str().unwrap();
+
+    for (arguments, message) in [
+        (&["."][..], "choose one with --target REF"),
+        (&["--target", "--all"], "looks like an option"),
+        (&["--target=nope"], "does not name a commit"),
+        (&["bananas", "--target", "main"], "cannot use directory"),
+        (&[outside, "--target", "main"], "not in a Git repository"),
+    ] {
+        let error = failure(&fixture.run(arguments));
+        assert!(error.contains(message), "{arguments:?}: {error}");
+    }
+}
+
+#[test]
+fn missing_git_is_reported() {
+    let fixture = Fixture::new();
+    let empty = fixture.temp.path().join("empty");
+    fs::create_dir(&empty).unwrap();
+    let mut command = fixture.command(&fixture.repo, &["--target", "main"]);
+
+    let error = failure(&command.env("PATH", &empty).output().unwrap());
+
+    assert!(error.contains("Git is not installed"), "{error}");
+}
+
+#[test]
+fn control_characters_in_a_path_are_escaped() {
+    let fixture = Fixture::new();
+    let dir = fixture.temp.path().join("tab\there");
+    init(&dir);
+    commit(&dir, "a.txt", "a");
+
+    let mut command = fixture.command(&dir, &["--target", "main"]);
+    let output = stdout(&command.output().unwrap());
+
+    assert!(output.contains("tab\\there"), "{output}");
+    assert!(!output.contains('\t'));
 }

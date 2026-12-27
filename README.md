@@ -14,13 +14,13 @@ An early exploration of an agent-independent terminal tool for understanding a s
 
 ## Build the Rust workspace
 
-The Rust app currently provides help and version output only. The terminal UI, editor, analyzer, and Git integration are future issues.
+The Rust app currently resolves a review's repository, worktree, branch, target and fixed baseline, and prints them as text. The terminal UI, editor, change inventory and analyzer are future issues.
 
 Linux is the first development and validation platform; Windows and macOS are later targets. On Linux you need:
 
 - [Rust through rustup](https://rust-lang.org/tools/install/), using the stable toolchain with rustfmt and Clippy that rust-toolchain.toml selects. The package uses Rust edition 2024, which requires Rust 1.85 or newer.
 - A C compiler available as `cc`, such as GCC or Clang, with the C library development files. Cargo needs it to link today, and the Tree-sitter grammars planned for later issues will compile C.
-- Git, to clone the repository.
+- Git 2.31 or newer, to clone the repository and because Domain Lens runs it.
 
 From a clean checkout:
 
@@ -43,11 +43,25 @@ cargo test --locked
 cargo clippy --locked --all-targets -- -D warnings
 ```
 
+## Open a review
+
+```sh
+domain-lens [PATH] --target main    # choose a target for this branch and worktree
+domain-lens [PATH]                  # reuse the stored target and baseline
+domain-lens [PATH] --reset-base     # adopt today's merge base
+```
+
+PATH defaults to the current directory and may be any directory inside a worktree; with `cargo run --locked -- . --target main` you can try it from a checkout. Run without any argument, `domain-lens` prints help. The output names the repository, worktree, branch, `HEAD`, target and base.
+
+The base is the merge base of the target and `HEAD` when you chose the target. It stays put when either moves; if the merge base would now differ, the output says so and `--reset-base` or another `--target` adopts a new one. A detached `HEAD` needs `--target` every time.
+
+The choice is stored in `$XDG_STATE_HOME/domain-lens`, or `~/.local/state/domain-lens`, never in the repository. Domain Lens only runs read-only Git commands and does not fetch.
+
 For an optimized binary, run `cargo build --locked --release`; on Linux it is written to `target/release/domain-lens`.
 
 A Windows build was checked once, on 2026-10-30. Windows is not a current target, and macOS has not been verified.
 
-The bootstrap has no third-party Rust dependencies. Keep Cargo.lock tracked as dependencies are introduced. See the [bootstrap evidence](docs/validation/dl-01-bootstrap.md) for the checks actually run (including that Windows build), the machines they ran on, and what remains unverified.
+The third-party Rust dependencies are serde, serde_json and sha2. Keep Cargo.lock tracked. See the [bootstrap evidence](docs/validation/dl-01-bootstrap.md) for the checks actually run (including that Windows build), the machines they ran on, and what remains unverified.
 
 ## Try the prototype
 
@@ -63,4 +77,4 @@ Click a component and edit the fictional code on the right. **Ctrl+S saves to th
 
 The earlier viewer, `prototypes/map-flow-tui.py`, is interactive only on Windows. On Linux, `python3 prototypes/map-flow-tui.py --snapshot` prints one frame; use `--ascii` if box-drawing characters are unsupported. `FLOW_EXPLORER_ROOT` can override the project root. The prototypes use a fixed example and are not connected to live agent activity.
 
-The Rust workspace is a CLI skeleton. Agent skills, syntax highlighting, inline Git change highlights and a temporary flow cache remain proposed work. The current proposal uses a Rust analyzer for Rust and Java source facts, with agents connecting those facts and source evidence into domain flows. Read the product spec before implementation; the prototypes remain the interaction and visual reference.
+The Rust workspace has no viewer yet. Agent skills, syntax highlighting, inline Git change highlights and a temporary flow cache remain proposed work. The current proposal uses a Rust analyzer for Rust and Java source facts, with agents connecting those facts and source evidence into domain flows. Read the product spec before implementation; the prototypes remain the interaction and visual reference.
