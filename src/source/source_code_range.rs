@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 
 use super::portable_path::{is_invalid_native_path, is_invalid_portable_text, to_portable_text};
 
-#[derive(Clone, serde::Deserialize, serde::Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
 #[serde(try_from = "SourceCodeRangeWire", into = "SourceCodeRangeWire")]
 pub struct SourceCodeRange {
     path: PathBuf,
@@ -13,6 +13,7 @@ pub struct SourceCodeRange {
 }
 
 #[derive(serde::Deserialize, serde::Serialize)]
+#[serde(deny_unknown_fields)]
 struct SourceCodeRangeWire {
     path: String,
     line_start: usize,
