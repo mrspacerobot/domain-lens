@@ -119,7 +119,7 @@ pub const MANIFEST: &[Expected] = &[
     file(b"moved-plain.txt", "a a a -", "deleted unstaged"),
     file(b"nested", "- - - as", "added untracked"),
     file(b"new line\nname.txt", "- - - a", "added untracked"),
-    file(b"old-reused.txt", "a - - b", "modified untracked committed"),
+    file(b"old-reused.txt", "- - - a", "added untracked"),
     file(b"quote\"'.txt", "- - - a", "added untracked"),
     file(b"recreated.txt", "a - - a", "untracked committed no-net"),
     renamed(
@@ -146,7 +146,12 @@ pub const MANIFEST: &[Expected] = &[
         "a< a< a a",
         "renamed staged",
     ),
-    file(b"reused-target.txt", "- a a a", "added committed"),
+    renamed(
+        b"old-reused.txt",
+        b"reused-target.txt",
+        "a< a a a",
+        "renamed committed",
+    ),
     file(b"skip-staged.txt", "a a b b", "modified staged"),
     file(b"space name.txt", "- - - a", "added untracked"),
     file(b"staged-added.txt", "- - a a", "added staged"),

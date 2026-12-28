@@ -1,8 +1,9 @@
-//! Lines up the representations of each file, following renames.
+//! Lines up the representations of each file by following it one step at a
+//! time: base, `HEAD`, index, working tree.
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use super::listing::{Listing, Paths, RenameSets, Renames};
+use super::listing::{Listing, Paths, Renames};
 use super::records::Stored;
 use crate::model::NonBlankText;
 use crate::model::review::ContentKind;
@@ -30,7 +31,7 @@ pub(super) struct At<T> {
 }
 
 /// One file of the inventory before its content is classified.
-#[derive(Debug)]
+#[derive(Debug, Default)]
 pub(super) struct Draft {
     pub base: Option<At<Reading>>,
     pub head: Option<At<Reading>>,
@@ -58,67 +59,144 @@ impl Reading {
     }
 }
 
-/// The four representations by path, with entries removed as they are placed.
-struct Unplaced {
-    base: BTreeMap<Vec<u8>, Reading>,
-    head: BTreeMap<Vec<u8>, Reading>,
-    index: BTreeMap<Vec<u8>, IndexReading>,
-    worktree: BTreeMap<Vec<u8>, Reading>,
+/// Says which file every path belongs to, one representation after another.
+/// Files are numbered in the order they are first seen.
+#[derive(Default)]
+struct Files {
+    /// The files of the representation reached, by path.
+    present: BTreeMap<Vec<u8>, usize>,
+    /// Files that are no longer there, by the name each had last. A file that
+    /// leaves later takes the name over.
+    gone: BTreeMap<Vec<u8>, usize>,
+    /// Which file the base has at each of its paths.
+    at_base: BTreeMap<Vec<u8>, usize>,
+    /// The name each file had last.
+    names: Vec<Vec<u8>>,
+}
+
+impl Files {
+    fn in_base<'a>(paths: impl Iterator<Item = &'a Vec<u8>>) -> Self {
+        let mut files = Self::default();
+        files.follow(paths, &Renames::new());
+        files.at_base = files.present.clone();
+        files
+    }
+
+    /// Moves on to the next representation, which has `paths`, given Git's
+    /// renames for this one step.
+    fn follow<'a>(&mut self, paths: impl Iterator<Item = &'a Vec<u8>>, renames: &Renames) {
+        let paths: BTreeSet<&Vec<u8>> = paths.collect();
+        let mut next = Step::default();
+        // A path that stays is the same file, whatever it holds.
+        for &path in &paths {
+            if let Some(&file) = self.present.get(path) {
+                next.place(path, file);
+            }
+        }
+        for (old, new) in renames {
+            let moved = !paths.contains(old) && paths.contains(new) && next.is_free(new);
+            if let Some(&file) = self.present.get(old).filter(|_| moved) {
+                next.place(new, file);
+            }
+        }
+        // A file that had gone is back under its last name, or else under its
+        // base path.
+        for &path in &paths {
+            next.bring_back(path, self.gone.get(path));
+        }
+        for &path in &paths {
+            next.bring_back(path, self.at_base.get(path));
+        }
+        for &path in &paths {
+            if next.is_free(path) {
+                next.place(path, self.names.len());
+                self.names.push(path.clone());
+            }
+        }
+        self.arrive(next);
+    }
+
+    /// Takes `next` as the representation reached.
+    fn arrive(&mut self, next: Step) {
+        for (path, &file) in &self.present {
+            if !next.placed.contains(&file) {
+                self.gone.insert(path.clone(), file);
+            }
+        }
+        for (path, &file) in &next.owners {
+            let last = &mut self.names[file];
+            if self.gone.get(last) == Some(&file) {
+                self.gone.remove(last);
+            }
+            last.clone_from(path);
+        }
+        self.present = next.owners;
+    }
+}
+
+/// The next representation while its paths are being given to files.
+#[derive(Default)]
+struct Step {
+    owners: BTreeMap<Vec<u8>, usize>,
+    placed: BTreeSet<usize>,
+}
+
+impl Step {
+    fn is_free(&self, path: &[u8]) -> bool {
+        !self.owners.contains_key(path)
+    }
+
+    fn place(&mut self, path: &[u8], file: usize) {
+        self.owners.insert(path.to_vec(), file);
+        self.placed.insert(file);
+    }
+
+    /// Gives a free path to the file, unless that is somewhere else already.
+    fn bring_back(&mut self, path: &[u8], file: Option<&usize>) {
+        let Some(&file) = file else {
+            return;
+        };
+        if self.is_free(path) && !self.placed.contains(&file) {
+            self.place(path, file);
+        }
+    }
 }
 
 /// One draft for each changed file, sorted by path bytes.
 pub(super) fn merge(listing: &mut Listing, worktree: BTreeMap<Vec<u8>, Reading>) -> Vec<Draft> {
     let candidates = listing.candidates();
-    let mut renames = std::mem::take(&mut listing.renames);
-    drop_reused_paths(&mut renames, &worktree);
-    let mut unplaced = Unplaced {
-        base: only(&mut listing.base, &candidates),
-        head: only(&mut listing.head, &candidates),
-        index: only(&mut listing.index, &candidates),
-        worktree,
-    };
-    drop_claims_on_unchanged_names(&mut renames, &unplaced);
-    let mut drafts = renamed_drafts(&mut unplaced, &renames);
-    drafts.extend(remaining_drafts(unplaced, &candidates));
+    let renames = std::mem::take(&mut listing.renames);
+    let base = only(&mut listing.base, &candidates);
+    let head = only(&mut listing.head, &candidates);
+    let index = only(&mut listing.index, &candidates);
+
+    let mut files = Files::in_base(base.keys());
+    let mut drafts = Vec::new();
+    place(&mut drafts, &files, base, |draft| &mut draft.base);
+    files.follow(head.keys(), &renames.head);
+    place(&mut drafts, &files, head, |draft| &mut draft.head);
+    files.follow(index.keys(), &renames.index);
+    place(&mut drafts, &files, index, |draft| &mut draft.index);
+    files.follow(worktree.keys(), &renames.worktree);
+    place(&mut drafts, &files, worktree, |draft| &mut draft.worktree);
+
     drafts.retain(Draft::is_change);
     drafts.sort_by(|first, second| first.sort_key().cmp(&second.sort_key()));
     drafts
 }
 
-/// Like Git, sees no rename while something is still at the old path.
-fn drop_reused_paths(renames: &mut RenameSets, worktree: &BTreeMap<Vec<u8>, Reading>) {
-    for set in [&mut renames.head, &mut renames.index, &mut renames.worktree] {
-        set.retain(|old, _| !worktree.contains_key(old));
+/// Puts each reading of the representation `files` has reached into its draft.
+fn place<T>(
+    drafts: &mut Vec<Draft>,
+    files: &Files,
+    readings: BTreeMap<Vec<u8>, T>,
+    slot: fn(&mut Draft) -> &mut Option<At<T>>,
+) {
+    drafts.resize_with(files.names.len(), Draft::default);
+    for (path, reading) in readings {
+        let file = files.present[&path];
+        *slot(&mut drafts[file]) = Some(At { path, reading });
     }
-}
-
-/// Git pairs each representation with the base on its own, so a later one can
-/// give a name to another file than an earlier one did. While the content under
-/// that name is unchanged, it is still the same file.
-fn drop_claims_on_unchanged_names(renames: &mut RenameSets, unplaced: &Unplaced) {
-    let head = |path: &[u8]| unplaced.head.get(path).and_then(Reading::stored);
-    let index = |path: &[u8]| match unplaced.index.get(path) {
-        Some(IndexReading::Staged(reading)) => reading.stored(),
-        _ => None,
-    };
-    let worktree = |path: &[u8]| unplaced.worktree.get(path).and_then(Reading::stored);
-
-    renames.index.retain(|old, new| {
-        let another = named_by(&renames.head, new).is_some_and(|owner| owner != old);
-        !(another && index(new) == head(new))
-    });
-    renames.worktree.retain(|old, new| {
-        let owner = named_by(&renames.index, new).or_else(|| named_by(&renames.head, new));
-        let another = owner.is_some_and(|owner| owner != old);
-        let before = index(new).or_else(|| head(new));
-        !(another && worktree(new) == before)
-    });
-}
-
-/// The old path of the file renamed to `new`.
-fn named_by<'a>(renames: &'a Renames, new: &[u8]) -> Option<&'a Vec<u8>> {
-    let mut pairs = renames.iter();
-    pairs.find_map(|(old, name)| (name == new).then_some(old))
 }
 
 fn only<T>(all: &mut BTreeMap<Vec<u8>, T>, paths: &Paths) -> BTreeMap<Vec<u8>, T> {
@@ -126,70 +204,6 @@ fn only<T>(all: &mut BTreeMap<Vec<u8>, T>, paths: &Paths) -> BTreeMap<Vec<u8>, T
         .iter()
         .filter_map(|path| all.remove_entry(path))
         .collect()
-}
-
-fn renamed_drafts(unplaced: &mut Unplaced, renames: &RenameSets) -> Vec<Draft> {
-    let old_paths: BTreeSet<&Vec<u8>> = [&renames.head, &renames.index, &renames.worktree]
-        .into_iter()
-        .flat_map(BTreeMap::keys)
-        .collect();
-    old_paths
-        .into_iter()
-        .map(|old| renamed_draft(unplaced, renames, old))
-        .collect()
-}
-
-/// One base file has one new name, the earliest representation's: `HEAD` before
-/// the index before the working tree. A later one has its own only where the
-/// earlier name no longer exists, which is a second rename. Without a new name
-/// the file is under the old one, else under the name the representation before
-/// it uses.
-fn renamed_draft(unplaced: &mut Unplaced, renames: &RenameSets, old: &[u8]) -> Draft {
-    let head = path_in(&unplaced.head, &renames.head, old, old);
-    let index = path_in(&unplaced.index, &renames.index, old, &head);
-    let worktree = path_in(&unplaced.worktree, &renames.worktree, old, &index);
-    Draft {
-        base: take(&mut unplaced.base, old.to_vec()),
-        head: take(&mut unplaced.head, head),
-        index: take(&mut unplaced.index, index),
-        worktree: take(&mut unplaced.worktree, worktree),
-    }
-}
-
-fn path_in<T>(
-    present: &BTreeMap<Vec<u8>, T>,
-    renames: &Renames,
-    old: &[u8],
-    previous: &[u8],
-) -> Vec<u8> {
-    // Another file can have been moved onto the earlier name since.
-    let claimed = named_by(renames, previous).is_some_and(|owner| owner != old);
-    // Git can pair the old path with a mere copy of an already renamed file.
-    let still_renamed = previous != old && present.contains_key(previous) && !claimed;
-    if still_renamed {
-        return previous.to_vec();
-    }
-    if let Some(new) = renames.get(old) {
-        return new.clone();
-    }
-    // Another file's new name is not this file.
-    let taken = named_by(renames, previous).is_some();
-    let follow = !present.contains_key(old) && !taken;
-    if follow { previous } else { old }.to_vec()
-}
-
-fn take<T>(from: &mut BTreeMap<Vec<u8>, T>, path: Vec<u8>) -> Option<At<T>> {
-    let reading = from.remove(&path)?;
-    Some(At { path, reading })
-}
-
-fn remaining_drafts(mut unplaced: Unplaced, candidates: &Paths) -> impl Iterator<Item = Draft> {
-    candidates.iter().map(move |path| Draft {
-        base: take(&mut unplaced.base, path.clone()),
-        head: take(&mut unplaced.head, path.clone()),
-        index: take(&mut unplaced.index, path.clone()),
-        worktree: take(&mut unplaced.worktree, path.clone()),
-    })
 }
 
 /// Where a file is and what it holds, for telling representations apart.
@@ -232,5 +246,95 @@ impl Draft {
             .or_else(|| path_of(&self.head))
             .or_else(|| path_of(&self.base));
         (path, path_of(&self.base))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn paths(names: &[&str]) -> Vec<Vec<u8>> {
+        names.iter().map(|name| name.as_bytes().to_vec()).collect()
+    }
+
+    /// The paths of a representation and Git's renames for the step to it.
+    type Listed<'a> = (&'a [&'a str], &'a [(&'a str, &'a str)]);
+
+    /// The file at each path after following base and then every step.
+    fn followed(base: &[&str], steps: &[Listed]) -> Vec<(String, usize)> {
+        let mut files = Files::in_base(paths(base).iter());
+        for (names, renames) in steps {
+            let renames: Renames = renames
+                .iter()
+                .map(|(old, new)| (old.as_bytes().to_vec(), new.as_bytes().to_vec()))
+                .collect();
+            files.follow(paths(names).iter(), &renames);
+        }
+        let text = |path: &Vec<u8>| String::from_utf8_lossy(path).into_owned();
+        let present = files.present.iter();
+        present.map(|(path, &file)| (text(path), file)).collect()
+    }
+
+    fn owners(expected: &[(&str, usize)]) -> Vec<(String, usize)> {
+        let owned = expected.iter();
+        owned.map(|&(path, file)| (path.to_owned(), file)).collect()
+    }
+
+    #[test]
+    fn a_file_that_had_gone_is_back_under_its_last_name() {
+        let steps: &[Listed] = &[(&["b"], &[("a", "b")]), (&[], &[]), (&["b"], &[])];
+
+        assert_eq!(followed(&["a"], steps), owners(&[("b", 0)]));
+    }
+
+    #[test]
+    fn a_file_that_had_gone_is_back_under_its_base_path() {
+        let steps: &[Listed] = &[(&["b"], &[("a", "b")]), (&[], &[]), (&["a"], &[])];
+
+        assert_eq!(followed(&["a"], steps), owners(&[("a", 0)]));
+    }
+
+    #[test]
+    fn a_base_path_is_not_returned_to_while_the_file_is_elsewhere() {
+        let steps: &[Listed] = &[(&["b"], &[("a", "b")]), (&["a", "b"], &[])];
+
+        assert_eq!(followed(&["a"], steps), owners(&[("a", 1), ("b", 0)]));
+    }
+
+    #[test]
+    fn a_returning_name_that_is_a_rename_target_belongs_to_the_renamed_file() {
+        let steps: &[Listed] = &[(&["b"], &[]), (&["a"], &[("b", "a")])];
+
+        assert_eq!(followed(&["a", "b"], steps), owners(&[("a", 1)]));
+    }
+
+    #[test]
+    fn a_name_left_twice_returns_the_file_that_had_it_last() {
+        let steps: &[Listed] = &[
+            (&["b"], &[]),
+            (&["a"], &[("b", "a")]),
+            (&[], &[]),
+            (&["a"], &[]),
+        ];
+
+        assert_eq!(followed(&["a", "b"], steps), owners(&[("a", 1)]));
+    }
+
+    /// Looking through every rename for every file would take hours at this
+    /// size, so no time limit is needed to notice.
+    #[test]
+    fn many_renames_are_followed_without_comparing_every_pair() {
+        const FILES: usize = 100_000;
+        let name = |directory: &str, number| format!("{directory}/{number:06}").into_bytes();
+        let old: Vec<_> = (0..FILES).map(|number| name("old", number)).collect();
+        let new: Vec<_> = (0..FILES).map(|number| name("new", number)).collect();
+        let renames: Renames = old.iter().cloned().zip(new.iter().cloned()).collect();
+
+        let mut files = Files::in_base(old.iter());
+        files.follow(new.iter(), &renames);
+        files.follow(new.iter(), &Renames::new());
+
+        assert_eq!(files.names.len(), FILES);
+        assert!(files.present.values().copied().eq(0..FILES));
     }
 }

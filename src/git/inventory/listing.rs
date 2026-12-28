@@ -24,7 +24,8 @@ pub(super) type Paths = BTreeSet<Vec<u8>>;
 /// Old path to new path.
 pub(super) type Renames = BTreeMap<Vec<u8>, Vec<u8>>;
 
-/// The renames each representation shows when compared with the base.
+/// The renames of each step: from the base to `HEAD`, from `HEAD` to the index
+/// and from the index to the working tree.
 #[derive(Debug, Default)]
 pub(super) struct RenameSets {
     pub head: Renames,
@@ -246,16 +247,20 @@ fn find_renames(
 ) -> Result<(), InventoryError> {
     let (base, head) = (base.as_str(), head.as_str());
     let warnings = &mut listing.warnings;
-    let in_head = compare(git, DiffCommand::DiffTree, &["-r"], &[base, head])?;
-    listing.renames.head = renames(in_head, "HEAD", warnings)?;
+    let committed = compare(git, DiffCommand::DiffTree, &["-r"], &[base, head])?;
+    listing.renames.head = renames(committed, "HEAD", warnings)?;
 
     let cached = ["--cached", INTENT_IS_INVISIBLE];
-    let in_index = compare(git, DiffCommand::DiffIndex, &cached, &[base])?;
-    listing.renames.index = renames(in_index, "the index", warnings)?;
+    let staged = compare(git, DiffCommand::DiffIndex, &cached, &[head])?;
+    listing.renames.index = renames(staged, "the index", warnings)?;
 
-    let options = [NOT_INTO_SUBMODULES];
-    let in_worktree = compare(git, DiffCommand::DiffIndex, &options, &[base])?;
-    listing.renames.worktree = renames(in_worktree, "the working tree", warnings)?;
+    // Only an intent-to-add file is new in this comparison, so without one
+    // there is nothing to pair, and no filter need run.
+    if !listing.intent_to_add.is_empty() {
+        let options = [INTENT_IS_INVISIBLE, NOT_INTO_SUBMODULES];
+        let unstaged = compare(git, DiffCommand::DiffFiles, &options, &[])?;
+        listing.renames.worktree = renames(unstaged, "the working tree", warnings)?;
+    }
     Ok(())
 }
 

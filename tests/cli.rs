@@ -297,13 +297,12 @@ fn each_change_has_a_line_with_its_labels_and_explanation() {
 
     let output = stdout(&fixture.run(&["--target", "main"]));
 
-    // `f.txt` is new on the branch, so its new name is an addition to the base.
-    let expected = "Changes:    4 files\n  \
+    // `f.txt` is new on the branch, so under its new name it is an addition to
+    // the base.
+    let expected = "Changes:    3 files\n  \
         a.txt  [staged, unstaged]\n      \
         No net change: the working tree matches the base, but the index does not.\n  \
-        f.txt  [committed, staged]\n      \
-        No net change: the working tree matches the base, but HEAD does not.\n  \
-        g.txt  [added, staged]\n  \
+        g.txt  [added, committed, staged]\n  \
         new\\u{1b}[31m\\nfile  [added, untracked]\n";
     assert!(output.ends_with(expected), "{output}");
 }
@@ -319,6 +318,19 @@ fn a_renamed_file_shows_both_names() {
         output.contains("  a.txt -> b.txt  [renamed, staged]\n"),
         "{output}"
     );
+}
+
+#[test]
+fn a_new_file_at_the_old_path_of_a_renamed_one_has_its_own_line() {
+    let fixture = Fixture::new();
+    git(&fixture.repo, &["mv", "a.txt", "b.txt"]);
+    git(&fixture.repo, &["commit", "--quiet", "--message", "rename"]);
+    fs::write(fixture.repo.join("a.txt"), "something else").unwrap();
+
+    let output = stdout(&fixture.run(&["--target", "main"]));
+
+    let expected = "  a.txt  [added, untracked]\n  a.txt -> b.txt  [renamed, committed]\n";
+    assert!(output.contains(expected), "{output}");
 }
 
 #[test]

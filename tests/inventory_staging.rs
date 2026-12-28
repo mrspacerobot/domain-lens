@@ -5,15 +5,14 @@ mod support;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
-use std::io::Write;
 use std::os::unix::fs::{PermissionsExt, symlink};
 use std::path::Path;
-use std::process::{Command, Output, Stdio};
+use std::process::{Command, Output};
 
 use domain_lens::git::{Inventory, Label};
 use domain_lens::model::review::{FileMode, Stage};
 use support::repo::{Repo, only, path};
-use support::{TempDir, isolate};
+use support::{TempDir, isolate, piped};
 
 /// Mode and object ID by path, or `None` where Git could not add the file.
 type Versions = BTreeMap<String, Option<(String, String)>>;
@@ -35,16 +34,6 @@ fn link(repo: &Repo, name: &str, target: &str) {
     let path = repo.dir.join(name);
     let _ = fs::remove_file(&path);
     symlink(target, path).unwrap();
-}
-
-/// Runs Git with `input`, in the isolated environment.
-fn piped(dir: &Path, arguments: &[&str], input: &[u8]) -> Output {
-    let mut command = Command::new("git");
-    command.current_dir(dir).args(arguments);
-    command.stdin(Stdio::piped()).stdout(Stdio::piped());
-    let mut child = isolate(&mut command).spawn().unwrap();
-    child.stdin.take().unwrap().write_all(input).unwrap();
-    child.wait_with_output().unwrap()
 }
 
 /// Replaces a path's index entry with the stages of a conflict: ancestor, ours

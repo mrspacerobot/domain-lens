@@ -292,7 +292,8 @@ fn a_submodule_that_was_never_checked_out_is_unchanged() {
 #[test]
 fn a_working_tree_rename_that_cannot_be_checked_is_reported() {
     let repo = repository_with_filter("true");
-    repo.git(&["mv", "a.up", "moved.up"]);
+    fs::rename(repo.dir.join("a.up"), repo.dir.join("moved.up")).unwrap();
+    repo.git(&["add", "--intent-to-add", "moved.up"]);
     repo.write("moved.up", b"shout\nand more\n");
     repo.git(&["config", "filter.upper.clean", "exit 3"]);
 
@@ -303,10 +304,12 @@ fn a_working_tree_rename_that_cannot_be_checked_is_reported() {
         "{:?}",
         inventory.warnings
     );
-    let entry = inventory.entries.iter().find(|e| path(e) == "moved.up");
-    let entry = entry.expect("the renamed file is listed");
-    assert!(entry.rename().is_some());
-    assert!(entry.labels().contains(&Label::Unreadable));
+    let paths: Vec<_> = inventory.entries.iter().map(path).collect();
+    // Both names, since the pairing is what could not be checked.
+    assert!(
+        paths.contains(&"a.up") && paths.contains(&"moved.up"),
+        "{paths:?}"
+    );
 }
 
 #[test]
@@ -373,4 +376,23 @@ fn a_move_added_with_intent_is_a_rename() {
 
     let labels = only(&inventory).labels();
     assert_eq!(labels, [Label::Renamed, Label::Unstaged]);
+}
+
+#[test]
+fn a_renamed_directory_of_thousands_of_files_is_paired_file_by_file() {
+    const FILES: usize = 3000;
+    let repo = Repo::new(&[]);
+    for number in 0..FILES {
+        let content = format!("file {number}\n");
+        repo.write(&format!("old/{number:05}"), content.as_bytes());
+    }
+    repo.commit(&[]);
+    let base = repo.head();
+    repo.git(&["mv", "old", "new"]);
+    repo.commit(&[]);
+
+    let inventory = repo.list_with(&runner(&repo.dir), &base);
+
+    let renamed = inventory.entries.iter().filter(|e| e.rename().is_some());
+    assert_eq!((renamed.count(), inventory.entries.len()), (FILES, FILES));
 }

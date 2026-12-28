@@ -95,7 +95,7 @@ One `FileState` keeps four representations: `base`, `head`, `index`, `worktree`.
 | Staged plus unstaged | `index` differs from `head`, and `worktree` differs from `index`. |
 | Changes cancel out | `worktree` equals `base` while `head` or `index` differs. |
 | Deletion | Present in `base`, absent in `worktree`. |
-| Rename | The representations carry different `path` values. |
+| Rename | The representations carry different `path` values. A path can be the base path of one entry and the current path of another, such as a new file at the old path of a renamed one, so looking a path up can find two entries. |
 | Conflict | `index` is `conflicted`. |
 | Cannot be read | That representation is `unreadable`. |
 | Untracked | `index` absent and `worktree` present or unreadable. An intent-to-add entry reads this way, since nothing of it is staged. |

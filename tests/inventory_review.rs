@@ -449,8 +449,22 @@ fn a_submodule_removed_from_the_index_is_not_claimed_to_match() {
     assert!(reasons[0].contains("not checked"), "{reasons:?}");
 }
 
+/// The base path, listed path and whether it is in `HEAD` and the index.
+fn held(inventory: &Inventory) -> Vec<(Option<&str>, &str)> {
+    let entries = inventory.entries.iter();
+    entries
+        .map(|entry| {
+            let base = entry.state().base().path();
+            let base = base.map(|path| path.portable().unwrap().as_str());
+            (base, path(entry))
+        })
+        .collect()
+}
+
+/// `b` is in `HEAD` and in the index, so it stays the same file whatever it
+/// holds, as in `git status`: `c` is new and `x` is deleted.
 #[test]
-fn a_file_renamed_onto_an_earlier_new_name_keeps_its_own_content() {
+fn a_path_that_stays_is_the_same_file_after_another_is_moved_onto_it() {
     let repo = Repo::new(&[("a", "a1\na2\na3\n"), ("x", "x1\nx2\nx3\n")]);
     let base = repo.head();
     repo.git(&["mv", "a", "b"]);
@@ -460,40 +474,46 @@ fn a_file_renamed_onto_an_earlier_new_name_keeps_its_own_content() {
 
     let inventory = repo.list_with(&support::runner(&repo.dir), &base);
 
-    let held: Vec<_> = inventory
-        .entries
-        .iter()
-        .map(|entry| {
-            let from = entry
-                .rename()
-                .map(|(from, _)| from.portable().unwrap().as_str());
-            (from, path(entry))
-        })
-        .collect();
-    assert_eq!(held, [(Some("x"), "b"), (Some("a"), "c")]);
+    assert_eq!(
+        held(&inventory),
+        [(Some("a"), "b"), (None, "c"), (Some("x"), "x")]
+    );
 }
 
-/// Git compares the working tree with the base on its own, and takes the first
-/// of two like files for the new name the other was moved to.
 #[test]
-fn an_unchanged_new_name_stays_with_the_file_that_was_moved_there() {
-    let text = "one\ntwo\nthree\n";
-    let repo = Repo::new(&[("a", text), ("b", text)]);
+fn a_new_file_at_a_name_moved_from_is_the_file_that_left_it() {
+    let repo = Repo::new(&[("a", "a1\na2\na3\n"), ("x", "x1\nx2\nx3\n")]);
+    let base = repo.head();
+    repo.git(&["mv", "a", "b"]);
+    repo.commit(&[]);
     repo.git(&["mv", "b", "c"]);
-    fs::remove_file(repo.dir.join("a")).unwrap();
+    repo.git(&["mv", "x", "b"]);
+    repo.write("x", b"new\n");
+
+    let inventory = repo.list_with(&support::runner(&repo.dir), &base);
+
+    assert_eq!(
+        held(&inventory),
+        [(Some("a"), "b"), (None, "c"), (Some("x"), "x")]
+    );
+    assert!(
+        entry_of(&inventory, "x")
+            .labels()
+            .contains(&Label::Untracked)
+    );
+}
+
+/// The edit makes `c` more like `z`, which is gone by then.
+#[test]
+fn a_moved_file_stays_itself_when_it_comes_to_resemble_another() {
+    let lines = |last: &str| format!("one\ntwo\nthree\nfour\nfive\n{last}\n");
+    let (b, z) = (lines("b"), lines("z"));
+    let repo = Repo::new(&[("b", &b), ("z", &z)]);
+    repo.git(&["mv", "b", "c"]);
+    fs::remove_file(repo.dir.join("z")).unwrap();
+    repo.write("c", z.as_bytes());
 
     let inventory = repo.list();
 
-    let renamed: Vec<_> = inventory
-        .entries
-        .iter()
-        .filter_map(|entry| entry.rename())
-        .map(|(from, to)| {
-            (
-                from.portable().unwrap().as_str(),
-                to.portable().unwrap().as_str(),
-            )
-        })
-        .collect();
-    assert_eq!(renamed, [("b", "c")]);
+    assert_eq!(held(&inventory), [(Some("b"), "c"), (Some("z"), "z")]);
 }
