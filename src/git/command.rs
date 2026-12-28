@@ -65,11 +65,16 @@ pub const REMOVED_VARIABLES: [&str; 29] = [
 
 /// Fixed values: untranslated messages, no prompts, no index refresh, no fetch
 /// from a partial clone's remote, and paths taken literally.
-const FIXED_VARIABLES: [(&str, &str); 6] = [
+///
+/// `GIT_NO_LAZY_FETCH` is newer than the oldest supported Git, so every
+/// transport is blocked as well: a `GIT_ALLOW_PROTOCOL` that is set but empty
+/// allows no protocol, and it overrides all `protocol.*` configuration.
+const FIXED_VARIABLES: [(&str, &str); 7] = [
     ("LC_ALL", "C"),
     ("GIT_TERMINAL_PROMPT", "0"),
     ("GIT_OPTIONAL_LOCKS", "0"),
     ("GIT_NO_LAZY_FETCH", "1"),
+    ("GIT_ALLOW_PROTOCOL", ""),
     ("GIT_LITERAL_PATHSPECS", "1"),
     ("GIT_ADVICE", "0"),
 ];
