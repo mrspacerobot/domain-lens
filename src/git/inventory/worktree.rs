@@ -193,6 +193,8 @@ impl Scan<'_> {
             "status",
             "--porcelain",
             "-z",
+            "--untracked-files=normal",
+            "--ignore-submodules=none",
         ];
         let status = git.run(&status)?;
         for output in [&head, &status] {

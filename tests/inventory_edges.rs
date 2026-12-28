@@ -395,3 +395,45 @@ fn a_nested_repository_without_a_commit_is_unreadable() {
     assert_eq!(path(entry), "empty");
     assert!(entry.labels().contains(&Label::Unreadable));
 }
+
+#[test]
+fn rename_detection_that_fails_does_not_stop_the_listing() {
+    let repo = Repo::new(&[("old.txt", "one\ntwo\nthree\n")]);
+    let base = repo.head();
+    repo.git(&["mv", "old.txt", "new.txt"]);
+    repo.commit(&[("new.txt", "one\ntwo\nfour\n")]);
+    let blob = repo.git(&["rev-parse", "HEAD~1:old.txt"]);
+    let (folder, file) = blob.split_at(2);
+    fs::remove_file(repo.dir.join(".git/objects").join(folder).join(file)).unwrap();
+
+    let inventory = repo.list_with(&runner(&repo.dir), &base);
+
+    let paths: Vec<_> = inventory.entries.iter().map(path).collect();
+    assert_eq!(paths, ["new.txt", "old.txt"]);
+    assert!(
+        inventory.warnings[0].contains("renames in HEAD"),
+        "{:?}",
+        inventory.warnings
+    );
+}
+
+/// A repository with a submodule-like nested repository committed as such.
+fn repository_with_module() -> (Repo, PathBuf) {
+    let repo = Repo::new(&[("a.txt", "a\n")]);
+    let module = repo.dir.join("module");
+    init(&module);
+    commit(&module, "inner.txt", "inner\n");
+    repo.commit(&[]);
+    (repo, module)
+}
+
+#[test]
+fn an_untracked_file_in_a_submodule_counts_even_when_status_hides_it() {
+    let (repo, module) = repository_with_module();
+    git(&module, &["config", "status.showUntrackedFiles", "no"]);
+    fs::write(module.join("extra.txt"), "extra\n").unwrap();
+
+    let inventory = repo.list();
+
+    assert!(only(&inventory).labels().contains(&Label::Modified));
+}

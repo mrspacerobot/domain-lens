@@ -6,7 +6,7 @@ use super::draft::{IndexReading, Reading};
 use super::error::InventoryError;
 use super::records::{self, IndexRecord, StatusRecord};
 use crate::git::{DiffCommand, Git, GitOutput};
-use crate::model::review::CommitId;
+use crate::model::review::{CommitId, FileMode};
 
 /// Passed explicitly so that configuration cannot change which renames are
 /// found. The values are Git's own defaults: half the content must be kept,
@@ -72,11 +72,25 @@ impl Listing {
         paths.extend(self.assume_unchanged.iter().cloned());
         paths.extend(self.skip_worktree.iter().cloned());
         paths.extend(self.intent_to_add.iter().cloned());
+        paths.extend(self.submodules());
         match &self.unstaged {
             Some(unstaged) => paths.extend(unstaged.iter().cloned()),
             None => paths.extend(self.index.keys().cloned()),
         }
         paths
+    }
+
+    /// Always inspected: Git's own check for changes inside one follows the
+    /// settings of that repository, which can hide untracked files.
+    fn submodules(&self) -> impl Iterator<Item = Vec<u8>> {
+        let is_submodule = |entry: &IndexReading| {
+            matches!(entry, IndexReading::Staged(Reading::Blob(stored))
+                if stored.mode == FileMode::Submodule)
+        };
+        let entries = self.index.iter();
+        entries
+            .filter(move |(_, entry)| is_submodule(entry))
+            .map(|(path, _)| path.clone())
     }
 
     fn committed_or_staged_differences(&self) -> Paths {
@@ -224,22 +238,16 @@ fn find_renames(
     listing: &mut Listing,
 ) -> Result<(), InventoryError> {
     let (base, head) = (base.as_str(), head.as_str());
+    let warnings = &mut listing.warnings;
     let in_head = compare(git, DiffCommand::DiffTree, &["-r"], &[base, head])?;
-    listing.renames.head = renames(in_head.into_success()?, &mut listing.warnings)?;
+    listing.renames.head = renames(in_head, "HEAD", warnings)?;
 
     let cached = ["--cached", INTENT_IS_INVISIBLE];
     let in_index = compare(git, DiffCommand::DiffIndex, &cached, &[base])?;
-    listing.renames.index = renames(in_index.into_success()?, &mut listing.warnings)?;
+    listing.renames.index = renames(in_index, "the index", warnings)?;
 
     let in_worktree = compare(git, DiffCommand::DiffIndex, &[], &[base])?;
-    if in_worktree.status.success() {
-        listing.renames.worktree = renames(in_worktree, &mut listing.warnings)?;
-    } else {
-        listing.warnings.push(format!(
-            "renames in the working tree could not be detected: {}",
-            in_worktree.stderr_text()
-        ));
-    }
+    listing.renames.worktree = renames(in_worktree, "the working tree", warnings)?;
     Ok(())
 }
 
@@ -253,7 +261,20 @@ fn compare(
     Ok(git.run_diff(command, &arguments)?)
 }
 
-fn renames(output: GitOutput, warnings: &mut Vec<String>) -> Result<Renames, InventoryError> {
+/// Rename detection reads content, which can fail: a filter breaks or an object
+/// is missing. The paths are listed regardless, so that only costs the pairing.
+fn renames(
+    output: GitOutput,
+    place: &str,
+    warnings: &mut Vec<String>,
+) -> Result<Renames, InventoryError> {
+    if !output.status.success() {
+        warnings.push(format!(
+            "renames in {place} could not be detected: {}",
+            output.stderr_text()
+        ));
+        return Ok(Renames::new());
+    }
     // Git skips the content comparison above its limit and only warns.
     let skipped = "some renames may be listed as a deletion and an addition: \
                    there are too many files to compare";
