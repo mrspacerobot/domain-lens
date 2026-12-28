@@ -64,9 +64,11 @@ impl TryFrom<Vec<ImplBlock>> for ImplBlocks {
     }
 }
 
+/// Ranges have no columns, so blocks can share the line where one ends and the
+/// next starts.
 fn follows(earlier: &ImplBlock, later: &ImplBlock) -> bool {
     let (earlier, later) = (&earlier.range, &later.range);
-    earlier.path() == later.path() && earlier.line_end() < later.line_start()
+    earlier.path() == later.path() && earlier.line_end() <= later.line_start()
 }
 
 impl From<ImplBlocks> for Vec<ImplBlock> {
