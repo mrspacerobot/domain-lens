@@ -57,14 +57,13 @@ pub(super) fn of_blobs(git: &Git, ids: &[String]) -> Result<Classified, Inventor
     let mut batch_bytes = 0;
     for (id, size) in ids.iter().zip(sizes(git, ids)?) {
         match size {
-            None => {
-                let reason = unreadable_reason("the object is not in the repository");
+            Err(reason) => {
                 classified.insert(id.clone(), Err(reason));
             }
-            Some(size) if size > CONTENT_LIMIT => {
+            Ok(size) if size > CONTENT_LIMIT => {
                 classified.insert(id.clone(), Ok(Content::TooLarge));
             }
-            Some(size) => {
+            Ok(size) => {
                 batch.push(id.as_str());
                 batch_bytes += size;
             }
@@ -79,42 +78,81 @@ pub(super) fn of_blobs(git: &Git, ids: &[String]) -> Result<Classified, Inventor
     Ok(classified)
 }
 
-fn cat_file(git: &Git, mode: &str, ids: &[&str]) -> Result<Vec<u8>, InventoryError> {
+/// The output, or Git's message when it could not get through the objects.
+fn cat_file(
+    git: &Git,
+    mode: &str,
+    ids: &[&str],
+) -> Result<Result<Vec<u8>, NonBlankText>, InventoryError> {
     let input: String = ids.iter().map(|id| format!("{id}\n")).collect();
     let arguments = ["cat-file", mode];
     let output = git.run_with_input(&arguments, input.as_bytes())?;
-    Ok(output.into_success()?.stdout)
+    if output.status.success() {
+        return Ok(Ok(output.stdout));
+    }
+    Ok(Err(unreadable_reason(output.stderr_text())))
 }
 
-/// The size of each object, or `None` for a missing one.
-fn sizes(git: &Git, ids: &[String]) -> Result<Vec<Option<usize>>, InventoryError> {
+/// The size of an object, or why it cannot be read.
+type Size = Result<usize, NonBlankText>;
+
+/// One damaged object stops the whole batch, so then each is asked on its own.
+fn sizes(git: &Git, ids: &[String]) -> Result<Vec<Size>, InventoryError> {
     let names: Vec<&str> = ids.iter().map(String::as_str).collect();
-    let output = cat_file(git, "--batch-check", &names)?;
+    if let Ok(output) = cat_file(git, "--batch-check", &names)? {
+        return parse_sizes(&output, ids.len());
+    }
+    let alone = names.iter().map(|id| {
+        Ok(match cat_file(git, "--batch-check", &[id])? {
+            Ok(output) => parse_sizes(&output, 1)?.remove(0),
+            Err(reason) => Err(reason),
+        })
+    });
+    alone.collect()
+}
+
+fn parse_sizes(output: &[u8], count: usize) -> Result<Vec<Size>, InventoryError> {
     let lines: Vec<&[u8]> = output.split_inclusive(|byte| *byte == b'\n').collect();
-    if lines.len() != ids.len() {
-        return Err(InventoryError::malformed("object sizes", &output));
+    if lines.len() != count {
+        return Err(InventoryError::malformed("object sizes", output));
     }
     lines.into_iter().map(size).collect()
 }
 
 /// `id type size` or `id missing`.
-fn size(line: &[u8]) -> Result<Option<usize>, InventoryError> {
+fn size(line: &[u8]) -> Result<Size, InventoryError> {
     let malformed = || InventoryError::malformed("object sizes", line);
     let text = std::str::from_utf8(line).map_err(|_| malformed())?;
     let text = text.strip_suffix('\n').ok_or_else(malformed)?;
     if text.ends_with(" missing") {
-        return Ok(None);
+        return Ok(Err(unreadable_reason(
+            "the object is not in the repository",
+        )));
     }
     let size = text.rsplit(' ').next().ok_or_else(malformed)?;
-    size.parse().map(Some).map_err(|_| malformed())
+    size.parse().map(Ok).map_err(|_| malformed())
 }
 
 fn read_blobs(git: &Git, ids: &[&str], into: &mut Classified) -> Result<(), InventoryError> {
     if ids.is_empty() {
         return Ok(());
     }
-    let output = cat_file(git, "--batch", ids)?;
-    let mut rest = output.as_slice();
+    match cat_file(git, "--batch", ids)? {
+        Ok(output) => classify_blobs(&output, ids, into),
+        Err(reason) if ids.len() == 1 => {
+            into.insert(ids[0].to_owned(), Err(reason));
+            Ok(())
+        }
+        Err(_) => ids.iter().try_for_each(|id| read_blobs(git, &[id], into)),
+    }
+}
+
+fn classify_blobs(
+    output: &[u8],
+    ids: &[&str],
+    into: &mut Classified,
+) -> Result<(), InventoryError> {
+    let mut rest = output;
     for id in ids {
         let (content, after) =
             blob(rest).ok_or_else(|| InventoryError::malformed("object content", id.as_bytes()))?;

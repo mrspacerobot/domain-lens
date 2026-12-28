@@ -39,7 +39,7 @@ pub enum NetChange {
     Differs,
     /// Listed only for what happens in between.
     Same(Undone),
-    /// The base or the working file could not be read.
+    /// A version needed to say this could not be read.
     Unknown,
 }
 
@@ -124,11 +124,24 @@ impl Entry {
         if differs(base, worktree) {
             return NetChange::Differs;
         }
-        NetChange::Same(match index_stage(state.index()) {
-            None => Undone::Conflict,
-            Some(index) if differs(base, &index) => Undone::InIndex,
-            Some(_) => Undone::InCommits,
-        })
+        self.where_undone()
+    }
+
+    /// For a working tree that matches the base.
+    fn where_undone(&self) -> NetChange {
+        let state = self.state();
+        let Some(index) = index_stage(state.index()) else {
+            return NetChange::Same(Undone::Conflict);
+        };
+        if is_unreadable(&index) || is_unreadable(state.head()) {
+            NetChange::Unknown
+        } else if differs(state.base(), &index) {
+            NetChange::Same(Undone::InIndex)
+        } else if differs(state.base(), state.head()) {
+            NetChange::Same(Undone::InCommits)
+        } else {
+            NetChange::Unknown
+        }
     }
 
     /// The base path and the current name, when some representation renames it.

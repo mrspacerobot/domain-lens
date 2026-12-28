@@ -27,8 +27,8 @@ fn summary(count: usize) -> String {
 fn file_lines(entry: &Entry) -> String {
     let labels: Vec<String> = entry.labels().into_iter().map(words).collect();
     let mut lines = format!("  {}  [{}]\n", name(entry), labels.join(", "));
-    if let NetChange::Same(undone) = entry.net() {
-        lines.push_str(&format!("      No net change: {}.\n", explanation(undone)));
+    if let Some(note) = net_note(entry.net()) {
+        lines.push_str(&format!("      {note}\n"));
     }
     for reason in entry.unreadable_reasons() {
         lines.push_str(&format!("      Unreadable: {}\n", one_line(&reason)));
@@ -84,12 +84,22 @@ fn words(label: Label) -> String {
     words.to_owned()
 }
 
-fn explanation(undone: Undone) -> &'static str {
-    match undone {
+/// What to say when there may be no difference to highlight.
+fn net_note(net: NetChange) -> Option<String> {
+    let undone = match net {
+        NetChange::Differs => return None,
+        NetChange::Unknown => {
+            let note = "Net change unknown: a version needed to compare could not be read.";
+            return Some(note.to_owned());
+        }
+        NetChange::Same(undone) => undone,
+    };
+    let explanation = match undone {
         Undone::Conflict => "the working file matches the base, but the conflict is unresolved",
         Undone::InIndex => "the working tree matches the base, but the index does not",
         Undone::InCommits => "the working tree matches the base, but HEAD does not",
-    }
+    };
+    Some(format!("No net change: {explanation}."))
 }
 
 fn one_line(message: &str) -> String {

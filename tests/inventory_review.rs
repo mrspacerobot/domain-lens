@@ -8,7 +8,7 @@ use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
-use domain_lens::git::{Inventory, Label, NetChange};
+use domain_lens::git::{Inventory, Label, NetChange, Undone};
 use support::repo::{Repo, only, path};
 use support::{git, init, isolate};
 
@@ -127,6 +127,39 @@ fn a_second_rename_is_followed() {
     let entry = only(&inventory);
     assert_eq!(path(entry), "newest.txt");
     assert!(entry.labels().contains(&Label::Renamed));
+}
+
+fn remove_object(repo: &Repo, id: &str) -> PathBuf {
+    let (folder, file) = id.split_at(2);
+    let object = repo.dir.join(".git/objects").join(folder).join(file);
+    fs::remove_file(&object).unwrap();
+    object
+}
+
+#[test]
+fn an_unreadable_index_entry_says_nothing_about_head() {
+    let repo = Repo::new(&[("a.txt", "a\n")]);
+    repo.write("a.txt", b"staged\n");
+    repo.git(&["add", "a.txt"]);
+    repo.write("a.txt", b"a\n");
+    remove_object(&repo, &repo.git(&["rev-parse", ":a.txt"]));
+
+    let inventory = repo.list();
+
+    assert_eq!(only(&inventory).net(), NetChange::Unknown);
+}
+
+#[test]
+fn a_change_only_in_head_is_still_reported_as_such() {
+    let repo = Repo::new(&[("a.txt", "a\n")]);
+    let base = repo.head();
+    repo.commit(&[("a.txt", "b\n")]);
+    repo.write("a.txt", b"a\n");
+    repo.git(&["add", "a.txt"]);
+
+    let inventory = repo.list_with(&support::runner(&repo.dir), &base);
+
+    assert_eq!(only(&inventory).net(), NetChange::Same(Undone::InCommits));
 }
 
 #[test]
@@ -280,6 +313,33 @@ fn attributes_missing_on_disk_are_read_from_the_index() {
         let names: Vec<_> = inventory.entries.iter().map(path).collect();
         assert_eq!(names, [".gitattributes"], "staged only: {staged_only}");
     }
+}
+
+/// Cuts a stored object short, so that its header still reads.
+fn truncate_object(repo: &Repo, id: &str) {
+    let (folder, file) = id.split_at(2);
+    let object = repo.dir.join(".git/objects").join(folder).join(file);
+    let bytes = fs::read(&object).unwrap();
+    fs::set_permissions(&object, fs::Permissions::from_mode(0o644)).unwrap();
+    fs::write(object, &bytes[..bytes.len() / 2]).unwrap();
+}
+
+#[test]
+fn a_damaged_object_only_makes_its_own_file_unreadable() {
+    let long: String = (0..2000).map(|line| format!("{line}\n")).collect();
+    let repo = Repo::new(&[("a.txt", &long), ("b.txt", "b\n")]);
+    let base = repo.head();
+    repo.commit(&[("a.txt", "a2\n"), ("b.txt", "b2\n")]);
+    truncate_object(&repo, &repo.git(&["rev-parse", "HEAD~1:a.txt"]));
+
+    let inventory = repo.list_with(&support::runner(&repo.dir), &base);
+
+    let unreadable: Vec<_> = inventory
+        .entries
+        .iter()
+        .map(|entry| (path(entry), entry.labels().contains(&Label::Unreadable)))
+        .collect();
+    assert_eq!(unreadable, [("a.txt", true), ("b.txt", false)]);
 }
 
 #[test]

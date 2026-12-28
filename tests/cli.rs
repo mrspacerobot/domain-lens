@@ -320,3 +320,20 @@ fn a_renamed_file_shows_both_names() {
         "{output}"
     );
 }
+
+#[test]
+fn a_comparison_that_cannot_be_made_is_reported_as_unknown() {
+    let fixture = Fixture::new();
+    fs::write(fixture.repo.join("a.txt"), "staged").unwrap();
+    git(&fixture.repo, &["add", "a.txt"]);
+    fs::write(fixture.repo.join("a.txt"), "a").unwrap();
+    let blob = git(&fixture.repo, &["rev-parse", ":a.txt"]);
+    let (folder, file) = blob.split_at(2);
+    fs::remove_file(fixture.repo.join(".git/objects").join(folder).join(file)).unwrap();
+
+    let output = stdout(&fixture.run(&["--target", "main"]));
+
+    let expected = "  a.txt  [unreadable]\n      \
+        Net change unknown: a version needed to compare could not be read.\n";
+    assert!(output.contains(expected), "{output}");
+}
