@@ -57,7 +57,7 @@ three reasons:
    add that row without a fork. Its gutter is one number column with no
    marker, also not configurable.
 2. **It would not take most of the work away.** We estimate 200 to 300 of the
-   experiment's roughly 1,460 non-blank, non-comment source lines. We would
+   experiment's roughly 1,600 non-blank, non-comment source lines. We would
    still own key handling, Vim, clipboard, paste, paging, newline handling,
    the gutter and click correction. This is an estimate: only the gutter and
    the edit primitives were tried.
@@ -75,7 +75,7 @@ crate would have given us.
 
 **As an edit model only** (text, cursor, selection, undo, with our projection
 and renderer on top), neither library is worth it. Our model is `buffer.rs`
-and `history.rs`, 184 non-blank, non-comment lines. After the adapter each one
+and `history.rs`, 195 non-blank, non-comment lines. After the adapter each one
 needs, we estimate a net saving of 50 to 150 lines.
 
 | Model | Would cost |
@@ -92,6 +92,11 @@ example, Ctrl+A then Ctrl+V with an empty clipboard erased the file, and Ctrl+D
 in Vim visual mode deleted the selection. Anyone confirming this decision
 should assume that more remain.
 
+All twelve are fixed (`74ed4b3`), each with a test that failed first, in
+`tests/review.rs` and the terminal pass. Fixing the first one turned up a
+thirteenth: Vim visual `p` replaced one character more than was highlighted.
+The fixes themselves have not had an independent review.
+
 It does not make a library the better choice, because of where the defects are:
 
 | Findings | Code | Would a library take it over? |
@@ -104,7 +109,10 @@ It does not make a library the better choice, because of where the defects are:
 | 7: hangup spins and leaves the copy | Terminal handling | No |
 | 12: drag from another pane selects | Mouse routing | No; `ratatui-code-editor` has the same fault (tested) |
 
-So a library-backed edit model would have avoided one of the twelve. What the
+So a library-backed edit model would have avoided one of the twelve. Finding 7
+matters for either choice: Crossterm 0.29 never returns from `event::poll` once
+the terminal has hung up, so the application needs its own watch on the
+terminal (`hangup.rs`). What the
 review does argue for is less hand-written behaviour, above all less Vim: each
 command DL-06 adds is another chance to alter source. It also argues for
 independent review of DL-04 to DL-06, not only tests by the author.
@@ -145,6 +153,7 @@ is the exact record.
 | unicode-segmentation | 1.14.0 | MIT OR Apache-2.0 | Grapheme and word boundaries |
 | unicode-width | 0.2.3 | MIT OR Apache-2.0 | Cell widths |
 | signal-hook | 0.3.18 | Apache-2.0/MIT | Clean up on signals |
+| rustix | 1.1.7 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT | Notice a closed terminal |
 | edtui (tests only) | 0.11.11 | MIT | Evidence; compatible with ratatui 0.30.2 |
 | ratatui-code-editor (tests only) | 0.0.6 | MIT | Evidence |
 | ratatui-textarea (tests only) | 0.9.5 | MIT | Evidence |
@@ -188,8 +197,8 @@ The three versions were current on 2026-12-28. Their published source was read.
 
 ## Cost and weaknesses of the replacement
 
-- **We maintain an editor.** About 1,800 lines of source in the experiment,
-  including the demo shell, and about 1,000 of tests. Bugs in it can damage
+- **We maintain an editor.** About 2,000 lines of source in the experiment,
+  including the demo shell, and about 1,000 of its own tests. Bugs in it can damage
   source, as the review above shows.
 - **Vim is thin.** Supported: `h j k l w b 0 $ G gg i a I A o O x dd yy p P v
   y d u Ctrl+R`, arrows, PageUp/PageDown. Not supported: counts, `c`, `e`, `D`,
@@ -220,7 +229,10 @@ The three versions were current on 2026-12-28. Their published source was read.
 6. Clear redo on every new edit; treat a paste as one step.
 7. Convert pasted newlines to the file's newline.
 8. Draw control characters as marks, so file content cannot drive the terminal.
-9. Restore the terminal on return, error, panic and signal.
+9. Restore the terminal on return, error, panic and signal, and end when the
+   terminal hangs up.
+10. Ignore Ctrl and Alt letters as Vim commands, and drop a half-typed command
+    on any other event.
 
 ## Conventions the projection fixes
 
@@ -239,7 +251,8 @@ The three versions were current on 2026-12-28. Their published source was read.
 
 ## What later issues should build on
 
-- **DL-04:** start from `projection.rs`, `view.rs`, `cells.rs` and their tests.
+- **DL-04:** start from `projection.rs`, `view.rs`, `cells.rs`, `hangup.rs` and
+  their tests.
   Decide whether to keep `similar`, and whether to cache the projection instead
   of rebuilding it for both input and drawing.
 - **DL-05:** start from `buffer.rs`, `history.rs`, `editor.rs` and

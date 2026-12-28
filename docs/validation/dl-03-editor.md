@@ -4,7 +4,7 @@ Date: 2026-12-28. Decision: [editor.md](../decisions/editor.md), proposed.
 
 ## Tested revision
 
-Code: `7adb0c5` on `issue-3-inline-editor`, which includes the merge of the
+Code: `74ed4b3` on `issue-3-inline-editor`, which includes the merge of the
 reviewed DL-02 contracts (`4d24898`). The working tree was clean when the
 commands below ran; the commit that adds these results changes only
 documentation.
@@ -30,10 +30,10 @@ In `experiments/inline-editor/`:
 | Command | Result |
 |---|---|
 | `cargo fmt --check` | pass |
-| `env -u WAYLAND_DISPLAY -u DISPLAY cargo test --locked` | pass, 86 tests (33 record other crates: 11 Edtui, 14 ratatui-code-editor, 8 ratatui-textarea) |
+| `env -u WAYLAND_DISPLAY -u DISPLAY cargo test --locked` | pass, 105 tests (36 record other crates: 11 Edtui, 17 ratatui-code-editor, 8 ratatui-textarea) |
 | `cargo clippy --locked --all-targets -- -D warnings` | pass |
 | `cargo build --locked` | pass |
-| `python3 -I pty/pty_pass.py target/debug/inline-editor <scratch dir>` | pass, 40 checks, 0 failures |
+| `python3 -I pty/pty_pass.py target/debug/inline-editor <scratch dir>` | pass, 49 checks, 0 failures |
 
 The last row is a **pseudo-terminal pass**: the real binary on a pty, driven by
 a script that sends xterm key and SGR mouse sequences. No terminal emulator
@@ -61,6 +61,36 @@ Keystroke cost with a one-line change and the diff shown, release build,
 
 The line savings quoted in the decision are estimates. No adapter over either
 library was written beyond the gutter painting test.
+
+## Code review findings
+
+An independent review reported 12 defects. All were reproduced before fixing:
+15 tests in `tests/review.rs` failed, as did the closed-terminal cases of the
+pty pass (the program kept running and left its copy). One more defect, Vim
+visual `p` replacing an extra character, was found and tested the same way.
+
+| Finding | Test |
+|---|---|
+| 1 empty paste | `r1_…` (two) |
+| 2 quit warning | `r2_…` |
+| 3 Ctrl/Alt letters | `r3_…` |
+| 4 pending command | `r4_…` |
+| 5 Shift+PageDown | `r5_…` |
+| 6 `G` and the row after the last newline | `r6_…` (two) |
+| 7 hangup | pty pass: closed terminal with and without SIGHUP, SIGHUP alone |
+| 8 empty selection | `r8_…` |
+| 9 PageDown moves up | `r9_…` (two) |
+| 10 `dd`, `p` line endings | `r10_…` (two) |
+| 11 repeated `p` | `r11_…` |
+| 12 drag from outside | `r12_…` |
+| Visual `p` | `r13_…` |
+
+The Vim expectations for 6, 11 and the visual `p` were compared with Vim run
+headless. One difference is deliberate: after `dd` and `p` on a one-line file,
+Vim keeps an extra empty line, and ours returns the file byte for byte.
+
+Findings 1, 8 and 12 were also run against `ratatui-code-editor`
+(`tests/code_editor_findings.rs`, `review_…`).
 
 ## Evidence per acceptance criterion
 
@@ -107,7 +137,7 @@ never read or written.
   under `TMPDIR`, refuses a `TMPDIR` inside a Git working tree, and replaces the
   copy by rename so a planted symlink is not followed (`tests/fixture.rs`).
 - Cleanup: the copy and its directory are removed after quit, error, panic and
-  SIGTERM (pty pass), and files it did not create are left (`tests/fixture.rs`).
+  SIGTERM, SIGHUP or a closed terminal (pty pass), and files it did not create are left (`tests/fixture.rs`).
   SIGKILL or power loss would leave the directory behind.
 - `the_demo_leaves_the_repository_example_untouched` and the unchanged `git
   status` cover the repository examples.
@@ -133,7 +163,8 @@ off mouse capture and bracketed paste, and showed the cursor.
   capture on, terminal selection usually needs Shift.
 - Kitty keyboard protocol, tmux, SSH, non-UTF-8 locales, other platforms.
 - Files over 50,000 lines, very long single lines, memory use.
-- No independent code review of this branch yet.
+- The fixes for the review findings have not been reviewed independently.
+- A real terminal window being closed; only the pty master was closed.
 
 ## Manual checklist (a few minutes)
 
