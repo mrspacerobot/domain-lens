@@ -415,3 +415,19 @@ fn a_directory_with_a_broken_git_directory_is_not_read_as_the_outer_one() {
     let reasons = entry_of(&inventory, "module").unreadable_reasons();
     assert!(reasons[0].contains("not valid"), "{reasons:?}");
 }
+
+#[test]
+fn a_repository_without_a_commit_has_no_made_up_id() {
+    let repo = Repo::new(&[("a.txt", "a\n")]);
+    let dir = repo.dir.join("empty");
+    init(&dir);
+    fs::write(dir.join("HEAD"), "not a commit\n").unwrap();
+
+    let inventory = repo.list();
+
+    let reasons = only(&inventory).unreadable_reasons();
+    assert!(
+        reasons[0].contains("cannot read the repository"),
+        "{reasons:?}"
+    );
+}

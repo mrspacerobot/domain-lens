@@ -9,7 +9,7 @@ use super::disk::{Kind, absolute, probe};
 use super::draft::{IndexReading, Reading, unreadable};
 use super::error::InventoryError;
 use super::listing::Listing;
-use super::records::Stored;
+use super::records::{self, Stored};
 use super::staging;
 use crate::git::{Git, GitOutput};
 use crate::model::review::{ContentKind, FileMode};
@@ -39,12 +39,14 @@ fn checked_out(git: &Git) -> Result<Result<String, String>, InventoryError> {
     }
     // An empty first line is an empty prefix. Anything else means Git passed
     // over a broken `.git` and found the repository around it.
-    match output.stdout.strip_prefix(b"\n") {
-        Some(oid) => Ok(Ok(String::from_utf8_lossy(oid).trim_end().to_owned())),
-        None => Ok(Err(
+    let Some(rest) = output.stdout.strip_prefix(b"\n") else {
+        return Ok(Err(
             "cannot read the repository: its .git is not valid".to_owned()
-        )),
-    }
+        ));
+    };
+    // Without a commit, Git prints `HEAD` back where a file has that name.
+    let commit = records::object_id(rest.strip_suffix(b"\n").unwrap_or(rest));
+    Ok(commit.ok_or_else(|| "cannot read the repository: it has no commit".to_owned()))
 }
 
 fn has_local_changes(git: &Git) -> Result<Result<bool, String>, InventoryError> {
