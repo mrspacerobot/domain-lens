@@ -123,7 +123,10 @@ fn replace(path: &Path, content: &[u8]) -> io::Result<()> {
         let _ = fs::remove_file(&temporary);
     }
     written?;
-    sync_parent(path)
+    // Best effort: the file is already replaced, so reporting a failure here
+    // would claim that a save did not happen when it did.
+    let _ = sync_parent(path);
+    Ok(())
 }
 
 /// Creates a new file beside `path`. A taken name, such as one left by an

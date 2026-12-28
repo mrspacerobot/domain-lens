@@ -400,3 +400,23 @@ fn git_that_cannot_be_started_is_still_fatal() {
 
     assert!(error.to_string().contains("not installed"), "{error}");
 }
+
+/// The new file is in place once renamed, so a later sync cannot undo the save.
+#[test]
+fn a_directory_that_cannot_be_synced_does_not_fail_the_save() {
+    let fixture = Fixture::new();
+    let selections = fixture.state().join("selections");
+    fs::create_dir_all(&selections).unwrap();
+    let permissions = |mode| fs::set_permissions(&selections, fs::Permissions::from_mode(mode));
+    // Files can be created and renamed, but the directory cannot be opened.
+    permissions(0o300).unwrap();
+
+    let saved = fixture.open(Some("main"));
+    permissions(0o700).unwrap();
+
+    assert_eq!(saved.unwrap().selection, SelectionStatus::Saved);
+    assert_eq!(
+        fixture.open(None).unwrap().selection,
+        SelectionStatus::Reused
+    );
+}
