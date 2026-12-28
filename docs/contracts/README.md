@@ -72,7 +72,7 @@ The developer's chosen target and the baseline fixed for it, so that the viewer 
 - **Key:** SHA-256, encoded as for the context ID, of `domain-lens selection v1`, `repository.common_dir`, `worktree.root`, `named`, and the branch name. Branch names never appear in file names.
 - **Fields:** `schema_version`, `repository`, `worktree`, `selected_target`, `resolved_baseline`, shaped as in the review context. There is no `context_id`; it is derived.
 - **Identity check:** `repository` and `worktree` must equal the current ones. Otherwise the file is reported and left alone, which catches a copied or renamed file and a key collision. A moved repository or worktree has a new key, so it simply has no selection.
-- **Writing:** a temporary file in the same directory, synced, then renamed over the target. Files are created with mode `0600` and new directories with `0700`. There is no lock: of two writers, the last rename wins.
+- **Writing:** a temporary file in the same directory, synced, then renamed over the target. A temporary name that is taken is skipped, never removed. The directory is then synced on a best-effort basis: the save has happened once the rename has. Files are created with mode `0600` and new directories with `0700`. There is no lock: of two writers, the last rename wins.
 - **Unreadable files:** malformed, unsupported-version or mismatched files are never overwritten, not even by `--reset-base`. The developer moves or deletes them.
 - **Detached `HEAD`:** nothing is stored.
 
