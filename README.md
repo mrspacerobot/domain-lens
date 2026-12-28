@@ -47,7 +47,7 @@ For an optimized binary, run `cargo build --locked --release`; on Linux it is wr
 
 A Windows build was checked once, on 2026-10-30. Windows is not a current target, and macOS has not been verified.
 
-The bootstrap has no third-party Rust dependencies. Keep Cargo.lock tracked as dependencies are introduced. See the [bootstrap evidence](docs/validation/dl-01-bootstrap.md) for the checks actually run (including that Windows build), the machines they ran on, and what remains unverified.
+The only third-party Rust dependencies are Serde and serde_json, for the JSON contracts. Keep Cargo.lock tracked as more are introduced. See the [bootstrap evidence](docs/validation/dl-01-bootstrap.md) for the checks actually run (including that Windows build), the machines they ran on, and what remains unverified.
 
 ## Try the prototype
 
