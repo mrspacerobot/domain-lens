@@ -38,6 +38,7 @@ pub fn run(arguments: impl Iterator<Item = OsString>) -> ExitCode {
         Ok(Command::Version) => println!("domain-lens {}", env!("CARGO_PKG_VERSION")),
         Ok(Command::Open(arguments)) => return open(&arguments),
         Err(problem) => {
+            let problem = report::printable_lines(&problem);
             eprintln!("error: {problem}; use --help for usage");
             return ExitCode::from(2);
         }

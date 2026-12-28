@@ -226,3 +226,40 @@ fn control_characters_in_a_path_are_escaped() {
     assert!(output.contains("tab\\there"), "{output}");
     assert!(!output.contains('\t'));
 }
+
+/// Right-to-left override, zero width space and byte order mark.
+const HIDDEN: [char; 3] = ['\u{202e}', '\u{200b}', '\u{feff}'];
+
+fn assert_escaped(text: &str) {
+    assert!(!text.contains(HIDDEN), "{text:?}");
+    assert!(text.contains(r"\u{202e}"), "{text}");
+}
+
+#[test]
+fn invisible_and_reordering_characters_are_escaped() {
+    let fixture = Fixture::new();
+    let dir = fixture.temp.path().join("répo ☃ \u{202e}\u{200b}\u{feff}");
+    init(&dir);
+    commit(&dir, "a.txt", "a");
+    git(&dir, &["checkout", "--quiet", "-b", "tâche/\u{202e}x"]);
+
+    let mut command = fixture.command(&dir, &["--target", "main"]);
+    let output = stdout(&command.output().unwrap());
+
+    assert_escaped(&output);
+    assert!(output.contains("répo ☃ "), "{output}");
+    assert!(output.contains(r"Branch:     tâche/\u{202e}x"), "{output}");
+}
+
+#[test]
+fn errors_escape_them_too() {
+    let fixture = Fixture::new();
+    let missing = "gone\u{202e}";
+
+    for arguments in [
+        &[missing, "--target", "main"][..],
+        &["--target", "no\u{202e}\u{200b}ref"],
+    ] {
+        assert_escaped(&failure(&fixture.run(arguments)));
+    }
+}

@@ -68,12 +68,30 @@ pub fn printable_lines(text: &str) -> String {
     lines.join("\n  ")
 }
 
-/// Keeps control characters in a path or ref from reaching the terminal.
+/// Keeps a path, ref or message from controlling the terminal or from looking
+/// like different text.
 fn printable(text: &str) -> String {
     text.chars()
-        .map(|c| match c.is_control() {
+        .map(|c| match c.is_control() || is_unseen(c) {
             true => c.escape_default().to_string(),
             false => c.to_string(),
         })
         .collect()
+}
+
+/// Bidirectional controls, invisible format characters and the Unicode line
+/// and paragraph separators, none of which `char::is_control` covers.
+fn is_unseen(c: char) -> bool {
+    matches!(
+        c,
+        '\u{ad}'
+            | '\u{61c}'
+            | '\u{180e}'
+            | '\u{200b}'..='\u{200f}'
+            | '\u{2028}'..='\u{202e}'
+            | '\u{2060}'..='\u{2069}'
+            | '\u{feff}'
+            | '\u{fff9}'..='\u{fffb}'
+            | '\u{e0000}'..='\u{e007f}'
+    )
 }
