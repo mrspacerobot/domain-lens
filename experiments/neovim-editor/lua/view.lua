@@ -13,7 +13,7 @@ if options.flag.text ~= '' and options.flag.row < api.nvim_buf_line_count(buffer
   flag_anchor = api.nvim_buf_set_extmark(buffer, anchors, options.flag.row, 0, {})
 end
 
-local old_numbers, added = {}, {}
+local old_numbers, added, current_count = {}, {}, 0
 -- Number of virtual rows above each current line.
 local above_count = {}
 -- Blocks of deleted lines by the row they precede; `pages` for tall ones.
@@ -22,50 +22,12 @@ View.pages = pages
 local digits = 1
 local gutter_width
 
-local function split_baseline()
-  local lines = vim.split(options.baseline, '\n', { plain = true })
-  if lines[#lines] == '' then table.remove(lines) end
-  for index, line in ipairs(lines) do lines[index] = line:gsub('\r$', '') end
-  return lines
-end
-
-local baseline_lines = split_baseline()
-
-local function current_text()
-  local lines = api.nvim_buf_get_lines(buffer, 0, -1, false)
-  local blank = #lines == 1 and lines[1] == ''
-  if blank and (options.blank_is_empty or vim.fn.wordcount().bytes == 0) then return '' end
-  local ending = vim.bo[buffer].fileformat == 'dos' and '\r\n' or '\n'
-  local last = vim.bo[buffer].endofline and ending or ''
-  return table.concat(lines, ending) .. last
-end
-
-local function compare()
-  local diff = vim.text and vim.text.diff or vim.diff
-  return diff(options.baseline, current_text(), { result_type = 'indices', algorithm = 'histogram' })
-end
+local baseline = View.fixed_baseline(options.baseline)
 
 local function number(value) return string.format('%' .. digits .. 's', value or '') end
 
 local function gutter_text(old, new, sign, group)
   return string.format('%%#DLNumber#%s %s %%#%s#%s %%*', number(old), number(new), group, sign)
-end
-
-local function number_lines(hunks, count)
-  old_numbers, added = {}, {}
-  local new, old = 1, 1
-  local function unchanged_until(stop)
-    while new < stop do
-      old_numbers[new], new, old = old, new + 1, old + 1
-    end
-  end
-  for _, hunk in ipairs(hunks) do
-    local old_count, new_start, new_count = hunk[2], hunk[3], hunk[4]
-    unchanged_until(new_count == 0 and new_start + 1 or new_start)
-    for line = new, new + new_count - 1 do added[line] = true end
-    new, old = new + new_count, old + old_count
-  end
-  unchanged_until(count + 1)
 end
 
 -- Neovim never draws a virtual line more than a window's height above its
@@ -86,7 +48,7 @@ local function deleted_rows(block)
   end
   for index = first, last do
     local old = block.first + index - 1
-    rows[#rows + 1] = { text = baseline_lines[old] or '', group = 'DLRemoved',
+    rows[#rows + 1] = { text = baseline.lines[old] or '', group = 'DLRemoved',
       old = old, sign = '-', sign_group = 'DLRemovedSign' }
   end
   return rows
@@ -111,24 +73,13 @@ local function show_rows(row, rows, above)
   })
 end
 
-local function find_blocks(hunks)
-  blocks = {}
-  for _, hunk in ipairs(hunks) do
-    local old_start, old_count, new_start, new_count = unpack(hunk)
-    if old_count > 0 then
-      local row = new_count == 0 and new_start or new_start - 1
-      blocks[#blocks + 1] = { row = row, first = old_start, count = old_count }
-    end
-  end
-end
-
-local function mark_added(hunks)
-  for _, hunk in ipairs(hunks) do
-    local start, count = hunk[3], hunk[4]
-    if count > 0 then
-      api.nvim_buf_set_extmark(buffer, marks, start - 1, 0,
-        { end_row = start + count - 2, line_hl_group = 'DLAdded' })
-    end
+local function mark_added(ranges)
+  added = {}
+  for _, range in ipairs(ranges) do
+    local first, last = range.first, range.first + range.count - 1
+    for line = first, last do added[line] = true end
+    api.nvim_buf_set_extmark(buffer, marks, first - 1, 0,
+      { end_row = last - 1, line_hl_group = 'DLAdded' })
   end
 end
 
@@ -166,8 +117,9 @@ end
 
 function View.refresh()
   local count = api.nvim_buf_line_count(buffer)
-  local hunks = compare()
-  digits = #tostring(math.max(count, #baseline_lines))
+  local projection = baseline.project(buffer)
+  old_numbers, blocks, current_count = projection.old_numbers, projection.removed, projection.count
+  digits = #tostring(math.max(count, #baseline.lines))
   -- Two numbers and a sign, each followed by a space.
   local width = 2 * digits + 4
   if width ~= gutter_width then
@@ -175,9 +127,7 @@ function View.refresh()
     vim.rpcnotify(options.channel, 'gutter', width)
   end
   api.nvim_buf_clear_namespace(buffer, marks, 0, -1)
-  number_lines(hunks, count)
-  find_blocks(hunks)
-  mark_added(hunks)
+  mark_added(projection.inserted)
   place_virtual_lines(count)
   View.above_count, View.blocks = above_count, blocks
   -- Not yet defined while the first view is being built.
@@ -185,7 +135,7 @@ function View.refresh()
 end
 
 function View.gutter(line, virtual)
-  if virtual ~= 0 then return gutter_text(nil, nil, ' ', 'DLNumber') end
+  if virtual ~= 0 or line > current_count then return gutter_text(nil, nil, ' ', 'DLNumber') end
   local sign, group = ' ', 'DLNumber'
   if added[line] then sign, group = '+', 'DLAddedSign' end
   return gutter_text(old_numbers[line], line, sign, group)

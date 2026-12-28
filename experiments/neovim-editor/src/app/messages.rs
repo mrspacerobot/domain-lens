@@ -96,24 +96,15 @@ impl App {
         })
     }
 
-    fn opened_empty(&self) -> bool {
-        let opened = Document::decode(&self.config.current);
-        opened.is_ok_and(|document| document.format.blank_is_empty)
-    }
-
     /// Returns nil, or why nothing was saved.
     fn save(&mut self, params: Vec<Value>) -> Value {
         let mut params = params.into_iter();
         let lines = params.next().and_then(rpc::array);
         let options = params.next();
         let format = options.as_ref().and_then(|value| self.format(value));
-        let (Some(lines), Some(mut format)) = (lines, format) else {
+        let (Some(lines), Some(format)) = (lines, format) else {
             return "unsupported file format".into();
         };
-        let emptied = options
-            .as_ref()
-            .and_then(|value| rpc::field(value, "empty"));
-        format.blank_is_empty = emptied == Some(&true.into()) || self.opened_empty();
         let lines: Vec<Vec<u8>> = lines.into_iter().map(rpc::bytes).collect();
         // Neovim can split a character, for one with `v$`, Home, `A`. The file
         // was UTF-8 when opened, so it stays that way.

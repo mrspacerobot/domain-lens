@@ -36,11 +36,11 @@ local function contain()
   o.more, o.messagesopt = false, 'wait:0,history:200'
 end
 
-local function fill(lines)
+local function fill(document)
   local undo_levels = vim.bo[buffer].undolevels
   -- Loading must not be something that undo can take back.
   vim.bo[buffer].undolevels = -1
-  api.nvim_buf_set_lines(buffer, 0, -1, false, lines)
+  api.nvim_buf_set_lines(buffer, 0, -1, false, document.empty and {} or document.lines)
   vim.bo[buffer].undolevels = undo_levels
   vim.bo[buffer].modified = false
 end
@@ -50,12 +50,43 @@ local function apply_format(format)
   bo.fileformat, bo.endofline, bo.bomb = format.fileformat, format.eol, format.bomb
 end
 
+local function empty_source()
+  if api.nvim_buf_line_count(buffer) ~= 1 then return false end
+  if api.nvim_buf_get_lines(buffer, 0, 1, false)[1] ~= '' then return false end
+  return not vim.bo[buffer].endofline or api.nvim_buf_call(buffer, vim.fn.wordcount).bytes == 0
+end
+
+DomainLens.empty_source = empty_source
+
+local function format()
+  local bo = vim.bo[buffer]
+  return { fileformat = bo.fileformat, eol = bo.endofline, bomb = bo.bomb, empty = empty_source() }
+end
+
+local last_empty
+local function notify_format()
+  local state = format()
+  last_empty = state.empty
+  vim.rpcnotify(options.channel, 'format', state)
+end
+
+local function watch_empty()
+  last_empty = empty_source()
+  local function changed()
+    local empty = empty_source()
+    if empty ~= last_empty then
+      notify_format()
+    end
+  end
+  -- Tell the host about the placeholder transition before a queued quit or
+  -- crash can leave it with the wrong byte count for a single blank row.
+  api.nvim_buf_attach(buffer, false, { on_lines = changed, on_reload = changed })
+end
+
 local function reload()
   apply_format(saved)
-  fill(saved.lines)
-  vim.rpcnotify(options.channel, 'format', {
-    fileformat = saved.fileformat, eol = saved.eol, bomb = saved.bomb, empty = saved.empty,
-  })
+  fill(saved)
+  notify_format()
 end
 
 local function open_document()
@@ -64,15 +95,10 @@ local function open_document()
   bo.buftype, bo.bufhidden, bo.swapfile = 'acwrite', 'hide', false
   apply_format(options.current)
   bo.fixendofline = false
-  fill(options.current.lines)
+  fill(options.current)
   bo.modified = options.saved ~= nil
   vim.cmd('syntax enable')
   bo.filetype = vim.filetype.match({ filename = options.name }) or ''
-end
-
-local function format()
-  local bo = vim.bo[buffer]
-  return { fileformat = bo.fileformat, eol = bo.endofline, bomb = bo.bomb }
 end
 
 local function save(event)
@@ -80,9 +106,7 @@ local function save(event)
     return say('only the open file can be written')
   end
   local lines = api.nvim_buf_get_lines(buffer, 0, -1, false)
-  -- Neovim knows an emptied buffer (0 bytes) from one blank line.
   local written = format()
-  written.empty = vim.fn.wordcount().bytes == 0
   local failure = vim.rpcrequest(options.channel, 'save', lines, written)
   if failure ~= vim.NIL then
     return say('not saved: ' .. failure)
@@ -132,9 +156,7 @@ local function guard()
   end })
   -- Not BufUnload: `:e!` unloads the buffer too.
   on({ 'BufDelete', 'BufWipeout' }, { buffer = buffer, callback = lost })
-  on('OptionSet', { pattern = { 'fileformat', 'endofline', 'bomb' }, callback = function()
-    vim.rpcnotify(options.channel, 'format', format())
-  end })
+  on('OptionSet', { pattern = { 'fileformat', 'endofline', 'bomb' }, callback = notify_format })
 end
 
 -- These would open other files or start other programs.
@@ -147,6 +169,7 @@ end
 private_clipboard()
 contain()
 open_document()
+watch_empty()
 guard()
 disable_openers()
 return buffer
