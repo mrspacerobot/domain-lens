@@ -1,0 +1,21 @@
+# DL-38 experiment. Its own workspace, so the root build and lockfile do not change.
+[workspace]
+
+[package]
+name = "a2ui-prototype"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+publish = false
+
+[dependencies]
+domain-lens = { version = "0.1.0", path = "../.." }
+ratatui = { version = "0.30", default-features = false }
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = { version = "1.0.157", features = ["raw_value"] }
+unicode-ident = "1.0.27"
+unicode-width = "0.2.3"
+
+[dev-dependencies]
+jsonschema = { version = "0.68.0", default-features = false }
+serde_yaml_ng = "0.10.0"

@@ -1,0 +1,57 @@
+//! What the developer does. The surface cannot reach any of this state.
+
+use std::collections::BTreeSet;
+
+use domain_lens::model::flow::FlagId;
+
+use crate::resolve::{Flags, View};
+
+#[derive(Clone, Copy, Debug)]
+pub enum Input {
+    Next,
+    Previous,
+    Mark,
+}
+
+/// A local action of `ReviewFlags`, returned for the host to carry out.
+#[derive(Debug, PartialEq, Eq)]
+pub enum Action {
+    MarkLookedAt(FlagId),
+}
+
+#[derive(Debug, Default)]
+pub struct ReviewState {
+    /// An index into the listed flags; `None` leaves the view at the top.
+    pub selected: Option<usize>,
+    looked_at: BTreeSet<FlagId>,
+}
+
+impl ReviewState {
+    /// Moves the selection, or returns the action the input asks for.
+    pub fn input(&mut self, input: Input, view: &View) -> Option<Action> {
+        let Flags::Listed(rows) = &view.flags else {
+            return None;
+        };
+        let last = rows.len().checked_sub(1)?;
+        match input {
+            Input::Next => self.selected = Some(self.selected.map_or(0, |at| last.min(at + 1))),
+            Input::Previous => {
+                self.selected = Some(self.selected.map_or(0, |at| at.saturating_sub(1)))
+            }
+            Input::Mark => {
+                let row = rows.get(self.selected?)?;
+                return Some(Action::MarkLookedAt(row.id.clone()));
+            }
+        }
+        None
+    }
+
+    pub fn apply(&mut self, action: Action) {
+        let Action::MarkLookedAt(flag) = action;
+        self.looked_at.insert(flag);
+    }
+
+    pub fn is_looked_at(&self, flag: &FlagId) -> bool {
+        self.looked_at.contains(flag)
+    }
+}

@@ -1,0 +1,40 @@
+Domain Lens · flags: 1 look first, 1 check, 0 looked at
+┌ surface from the agent ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
+│┆ How a ski report request reads the snowfall.                                                                                            │
+│                                                                                                                                          │
+│REVIEW FLAGS                                                                                                                              │
+│LOOK FIRST · risk · raised by the code review agent                                                                                       │
+│    file examples/ski_flow.py                                                                                                             │
+│    examples/ski_flow.py:14-14                                                                                                            │
+│    The resort name reaches the gateway without a check that it is one we serve.                                                          │
+│CHECK · question · raised by the implementing agent                                                                                       │
+│    component service                                                                                                                     │
+│    examples/ski_flow.py:22-22                                                                                                            │
+│    fetch returns a plain int. If a gateway switched to inches, nothing here would fail.                                                  │
+│                                                                                                                                          │
+│┆ Ski report request                                                                                                                      │
+│                                                                                                                                          │
+│                                                                                                                                          │
+│                                                                                                                                          │
+│                                                                                                                                          │
+│                                                                                                                                          │
+│                                                                                                                                          │
+│                                                                                                                                          │
+│                                                                                                                                          │
+│                                                                                                                                          │
+│                                                                                                                                          │
+│                                                                                                                                          │
+│                                                                                                                                          │
+│                                                                                                                                          │
+│                                                                                                                                          │
+│                                                                                                                                          │
+│                                                                                                                                          │
+│                                                                                                                                          │
+│                                                                                                                                          │
+│                                                                                                                                          │
+│                                                                                                                                          │
+│                                                                                                                                          │
+│                                                                                                                                          │
+│                                                                                                                                          │
+└──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+next/previous: choose a flag · mark: looked at

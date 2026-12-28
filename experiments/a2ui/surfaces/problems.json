@@ -1,0 +1,98 @@
+{
+  "version": "1.0",
+  "createSurface": {
+    "surfaceId": "review",
+    "catalogId": "https://github.com/mrspacerobot/domain-lens/catalogs/review/v1",
+    "components": [
+      {
+        "id": "root",
+        "component": "Column",
+        "children": [
+          "intro",
+          "map",
+          "gone",
+          "unit"
+        ]
+      },
+      {
+        "id": "intro",
+        "component": "Text",
+        "text": "This layout has mistakes. The flags survive them."
+      },
+      {
+        "id": "map",
+        "component": "SystemMap",
+        "flows": {
+          "@path": "/flows"
+        }
+      },
+      {
+        "id": "unit",
+        "component": "Text",
+        "text": {
+          "@path": "/flows/0/owner"
+        }
+      }
+    ],
+    "dataModel": {
+      "schema_version": 2,
+      "generation_context": "context-issued-by-domain-lens",
+      "flags": [
+        {
+          "id": "snowfall-unit",
+          "level": "check",
+          "kind": "question",
+          "origin": "implementing_agent",
+          "node": "service",
+          "source": {
+            "path": "examples/ski_flow.py",
+            "line_start": 22,
+            "line_end": 22
+          },
+          "reason": "fetch returns a plain int. If a gateway switched to inches, nothing here would fail."
+        },
+        {
+          "id": "resort-unvalidated",
+          "level": "look_first",
+          "kind": "risk",
+          "origin": "code_review_agent",
+          "path": "examples/ski_flow.py",
+          "source": {
+            "path": "examples/ski_flow.py",
+            "line_start": 14,
+            "line_end": 14
+          },
+          "reason": "The resort name reaches the gateway without a check that it is one we serve."
+        }
+      ],
+      "flows": [
+        {
+          "id": "ski-report",
+          "label": "Ski report request",
+          "systems": [
+            {
+              "id": "ski-report",
+              "label": "Ski report",
+              "kind": "internal"
+            }
+          ],
+          "nodes": [
+            {
+              "id": "service",
+              "label": "SnowService",
+              "role": "component",
+              "system": "ski-report",
+              "source": {
+                "path": "examples/ski_flow.py",
+                "symbol": "SnowService.report",
+                "line_start": 21,
+                "line_end": 23
+              }
+            }
+          ],
+          "edges": []
+        }
+      ]
+    }
+  }
+}

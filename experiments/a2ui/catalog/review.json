@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/mrspacerobot/domain-lens/catalogs/review/v1",
+  "protocolVersion": "1.0",
+  "title": "Domain Lens review catalog (DL-38 prototype)",
+  "description": "The three components the prototype renders. DL-39 defines the full catalog.",
+  "catalogId": "https://github.com/mrspacerobot/domain-lens/catalogs/review/v1",
+  "components": {
+    "Column": {
+      "type": "object",
+      "properties": {
+        "component": { "const": "Column" },
+        "children": { "$ref": "common_types.json#/$defs/ChildList" }
+      },
+      "required": ["component", "children"]
+    },
+    "Text": {
+      "type": "object",
+      "properties": {
+        "component": { "const": "Text" },
+        "text": { "$ref": "common_types.json#/$defs/DynamicString" }
+      },
+      "required": ["component", "text"]
+    },
+    "ReviewFlags": {
+      "type": "object",
+      "properties": {
+        "component": { "const": "ReviewFlags" },
+        "flags": { "$ref": "common_types.json#/$defs/DataBinding" }
+      },
+      "required": ["component", "flags"]
+    }
+  },
+  "$defs": {
+    "anyComponent": {
+      "oneOf": [
+        { "$ref": "#/components/Column" },
+        { "$ref": "#/components/Text" },
+        { "$ref": "#/components/ReviewFlags" }
+      ],
+      "discriminator": { "propertyName": "component" }
+    },
+    "anyFunction": { "not": {} }
+  }
+}
