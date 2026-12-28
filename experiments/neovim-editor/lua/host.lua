@@ -6,7 +6,7 @@ local DomainLens = {}
 _G.DomainLens = DomainLens
 
 local buffer = api.nvim_get_current_buf()
-local saved_lines = options.lines
+local saved = options.saved or options.current
 DomainLens.buffer = buffer
 
 local function say(message)
@@ -45,13 +45,27 @@ local function fill(lines)
   vim.bo[buffer].modified = false
 end
 
+local function apply_format(format)
+  local bo = vim.bo[buffer]
+  bo.fileformat, bo.endofline, bo.bomb = format.fileformat, format.eol, format.bomb
+end
+
+local function reload()
+  apply_format(saved)
+  fill(saved.lines)
+  vim.rpcnotify(options.channel, 'format', {
+    fileformat = saved.fileformat, eol = saved.eol, bomb = saved.bomb, empty = saved.empty,
+  })
+end
+
 local function open_document()
   api.nvim_buf_set_name(buffer, options.name)
   local bo = vim.bo[buffer]
   bo.buftype, bo.bufhidden, bo.swapfile = 'acwrite', 'hide', false
-  bo.fileformat, bo.endofline, bo.bomb = options.fileformat, options.eol, options.bomb
+  apply_format(options.current)
   bo.fixendofline = false
-  fill(options.lines)
+  fill(options.current.lines)
+  bo.modified = options.saved ~= nil
   vim.cmd('syntax enable')
   bo.filetype = vim.filetype.match({ filename = options.name }) or ''
 end
@@ -73,7 +87,8 @@ local function save(event)
   if failure ~= vim.NIL then
     return say('not saved: ' .. failure)
   end
-  saved_lines = lines
+  written.lines = lines
+  saved = written
   vim.bo[buffer].modified = false
 end
 
@@ -108,7 +123,7 @@ local function guard()
   end
   on('BufWriteCmd', { pattern = '*', callback = save })
   on({ 'FileWriteCmd', 'FileAppendCmd' }, { pattern = '*', callback = refuse_partial_write })
-  on('BufReadCmd', { pattern = options.name, callback = function() fill(saved_lines) end })
+  on('BufReadCmd', { pattern = options.name, callback = reload })
   on('BufFilePost', { callback = function()
     vim.schedule(function() pcall(api.nvim_buf_set_name, buffer, options.name) end)
   end })

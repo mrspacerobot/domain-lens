@@ -1,12 +1,11 @@
 # DL-03 validation: Neovim as the editor
 
-Date: 2026-12-28. Decision: [editor.md](../decisions/editor.md), proposed.
+Date: 2026-12-28. Decision: [editor.md](../decisions/editor.md), accepted by Dylan.
 
 ## Tested revision
 
 Branch `issue-3-inline-editor`, the code of the commit that adds this file.
-Linux 7.4.0-6-cachyos, rustc and cargo 1.100.1, Neovim 0.13.0. No other Neovim
-version was run.
+Linux 7.4.0-6-cachyos, rustc and cargo 1.100.1, Neovim 0.13.0 for the original pass. See the handoff checks below for stable versions.
 
 ## Commands and results
 
@@ -40,6 +39,27 @@ terminal emulator drew anything.
 Every Neovim ran with `--clean` in a private directory. The developer's Neovim
 directories and the system clipboard were never touched.
 
+## Handoff review
+
+Reviewed `8c863e8..2cbb2a4` and the follow-up fixes on the worktree based on
+`2cbb2a4`. Dylan accepted embedded Neovim. The legacy experiment remains in
+`experiments/inline-editor/` as comparison evidence.
+
+| Finding | Fix and retest |
+|---|---|
+| Neovim 0.11 and 0.12 could show the wrong old line number beside a virtual row. | The number and sign are now part of the read-only row. The regression has deleted text above and below the same current line. |
+| Reload restored only text and could treat unsaved recovered text as the last save. | Restore the saved bytes' format and lines, including after restarting Neovim. A regression covers BOM, CRLF and final newline settings. |
+| Ctrl+Q could exit with edits still queued. A large paste could block the host when Neovim stopped reading. | Check deferred input before acting on Ctrl+Q, without typing into Vim. Send RPC writes in order from a separate thread so hang detection and restart remain available. |
+| Custom short files got the sample's flag and baseline. Names such as `save.tmp` could collide with prototype files. | Keep sample annotations in the sample, isolate the disposable source copy, and validate that the fixture receives a file name. |
+| Long scratch paths could leave a truncated Neovim socket behind. The first frame after resizing could still use the old editor dimensions. | Bind a relative socket in Neovim's private directory and use the actual new frame size. The PTY pass checks cleanup and the editor's child exits. |
+
+Handoff checks ran on Debian Linux 6.18.64 with Rust 1.101.0. The root
+format, locked check, Clippy and CLI help passed, along with 85 tests. The
+experiment format, locked check, Clippy and build passed. The full experiment
+suite passed 97 tests on Neovim 0.12.2. The PTY suite passed 90 checks on each of
+0.11.6 and 0.12.2. CachyOS, Ghostty, Alacritty and Herdr were outside this
+handoff run. Long deleted blocks still use F4 and Shift+F4.
+
 ## Evidence by topic
 
 | Topic | Tests |
@@ -57,8 +77,7 @@ directories and the system clipboard were never touched.
 Captures hold text only; colours were not looked at by a person. The 80x24
 capture is taken after one PageDown.
 
-The old-version check is a unit test on a made-up version answer; no old Neovim
-was run.
+The rejection of Neovim versions older than 0.11 is covered by a unit test on a simulated version answer.
 
 ### Randomized test
 

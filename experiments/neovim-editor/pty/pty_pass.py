@@ -229,6 +229,23 @@ def containment(binary, work):
     shutil.rmtree(root)
 
 
+
+def opening_source(binary, work):
+    source = Path(work) / "short.py"
+    source.write_bytes(b"value = 2\n")
+    s = Session(binary, work, ["--open", str(source)])
+    check("custom source: short file opens", s.started())
+    check("custom source: no unrelated demo annotations",
+          b"unknown resort" not in s.output and b"Pine Ridge" not in s.output)
+    s.type(b"# ")
+    check_saved(s, "custom source: only the copy is edited", b"# value = 2\n")
+    check("custom source: original bytes intact", source.read_bytes() == b"value = 2\n")
+    s.send(QUIT)
+    finish(s, "custom source", 0)
+    s.close()
+    source.unlink()
+
+
 def refused(binary, work):
     """Startup failures say why, leave the terminal alone and leave nothing."""
     latin = Path(work) / "latin1.py"
@@ -257,7 +274,7 @@ def main():
     binary, work = Path(sys.argv[1]).resolve(), Path(sys.argv[2]).resolve()
     work.mkdir(parents=True, exist_ok=True)
     for scenario in (standard, mouse, vim, leaving, recovery, hangup, killed_host,
-                     containment, refused):
+                     containment, opening_source, refused):
         scenario(str(binary), work)
     print(f"{len(failures)} failures")
     sys.exit(1 if failures else 0)

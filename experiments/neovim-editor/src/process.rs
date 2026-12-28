@@ -3,14 +3,14 @@
 
 use std::env;
 use std::ffi::OsString;
-use std::fs::DirBuilder;
+use std::fs::{self, DirBuilder};
 use std::io;
 use std::os::unix::fs::DirBuilderExt;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 
 /// Oldest release that documents every feature used here (`virt_lines_overflow`
-/// and `messagesopt`). Only 0.13.0 has been tested.
+/// and `messagesopt`).
 pub const OLDEST: (u64, u64) = (0, 11);
 
 const PRIVATE_DIRECTORIES: [(&str, &str); 7] = [
@@ -35,9 +35,18 @@ pub fn find() -> Option<PathBuf> {
 
 /// `home` is a private directory that holds everything Neovim might write.
 pub fn start(program: &Path, home: &Path) -> io::Result<Child> {
+    // A relative socket stays in the private home even when its absolute
+    // path is longer than Linux's Unix socket address limit.
+    let socket = "./editor.sock";
+    match fs::remove_file(home.join(socket)) {
+        Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(error),
+        _ => {}
+    }
     let mut command = Command::new(program);
     command
-        .args(["--embed", "--clean", "-u", "NONE", "-i", "NONE", "-n"])
+        .args([
+            "--embed", "--clean", "-u", "NONE", "-i", "NONE", "-n", "--listen", socket,
+        ])
         .env_clear()
         .env("PATH", absolute_path_entries()?)
         .env("HOME", home)

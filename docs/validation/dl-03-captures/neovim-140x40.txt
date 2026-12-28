@@ -36,5 +36,5 @@ DOMAIN LENS  [STANDARD]  saved
                                  │31 25
                                  │   26 + # Wide and combining text: 雪  Śnieżka, café
                                  │32 27   class MockWeatherAPI:
-                                 │-- INSERT --                                                                            1,1            Top
+                                 │-- INSERT --
 ^S save  ^Q quit  F2 vim  ^C copy  ^X cut  ^V paste  ^Z undo  ^Y redo  Shift select  F4 more deleted lines

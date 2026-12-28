@@ -1,6 +1,6 @@
 # Decision: what to build the editor on (DL-03)
 
-**Status: Proposed, waiting for the developer's confirmation.**
+**Status: Accepted by Dylan on 2026-12-28. Embed Neovim for the editor.**
 
 Date: 2026-12-28. Issue: [#3](https://github.com/mrspacerobot/domain-lens/issues/3).
 Evidence: [validation](../validation/dl-03-editor.md) and `experiments/neovim-editor/`.
@@ -14,13 +14,15 @@ So the earlier recommendation, an editor widget of our own, is **rejected**
 ([appendix](#appendix-the-rejected-editor-of-our-own)). The feature stays: one
 view with the editable current source and read-only deleted baseline lines in
 between, standard controls by default and an optional Vim mode, beside a flow
-pane. The question is what to build it on.
+pane. After trying the embedded prototype, Dylan confirmed the choice:
 
-## Recommendation: embed Neovim
+> “yes i want neovim the protoyp looks good.”
+
+## Accepted design
 
 Run `nvim --embed`, draw its screen into a Ratatui pane, and keep the file in
-Domain Lens. It works well enough to build on, with one requirement it does not
-meet and some behaviour of Neovim's that the host has to work around.
+Domain Lens. Use Neovim's buffer, Vim commands, and virtual lines. The host owns the source
+and displays Neovim's UI alongside the flow.
 
 **It does not meet:** *all of a deleted block can be scrolled into view.*
 Neovim never draws a virtual line more than a window's height above the line it
@@ -157,8 +159,9 @@ Vim mode is Neovim with no configuration. Two keys are the host's: Ctrl+Q quits
 ## Cost
 
 **Runtime dependency.** Neovim 0.11 is the oldest release that documents every
-feature used (`virt_lines_overflow`, `messagesopt`). **Only 0.13.0 was
-tested.** The version is checked at start.
+feature used (`virt_lines_overflow`, `messagesopt`). The prototype was checked
+with the developer's 0.13.0 and rechecked during handoff on 0.11.6 and 0.12.2.
+The version is checked at start.
 
 **Code we would own**, counted without blank and comment lines:
 
@@ -234,8 +237,9 @@ installed by the developer, not distributed).
 | rustix | 1.1.7 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT | Notice a closed terminal | Active |
 | signal-hook | 0.4.7 | MIT OR Apache-2.0 | Clean up on signals | Released 2026-12 |
 
-The minimum Rust version rises from the root's 1.85 to 1.88 with Ratatui;
-DL-04 should make that change deliberately.
+The experiment declares Rust 1.88 for Ratatui. Promoting these crates into the
+application needs a separate dependency decision. DL-04 can share the Neovim
+projection with the experiment without promoting terminal crates.
 
 ## Appendix: the rejected editor of our own
 

@@ -3,7 +3,7 @@
 mod common;
 
 use common::Setup;
-use ratatui::crossterm::event::{KeyCode, KeyModifiers, MouseEventKind};
+use ratatui::crossterm::event::{Event, KeyCode, KeyEvent, KeyModifiers, MouseEventKind};
 
 use KeyCode::{Backspace, Delete, Down, End, Home, Left, PageDown, PageUp, Right, Up};
 
@@ -215,6 +215,42 @@ fn quit_warns_once_about_unsaved_edits() {
     assert!(!h.app.quit, "the paste was not warned about");
     h.ctrl('q');
     assert!(h.app.quit);
+}
+
+#[test]
+fn quitting_checks_edits_queued_before_the_host_sees_them() {
+    let edits = [
+        Event::Key(KeyCode::Char('b').into()),
+        Event::Paste("b".to_owned()),
+    ];
+    for edit in edits {
+        let mut h = Setup::standard("a\n").start();
+        let quit = KeyEvent::new(KeyCode::Char('q'), KeyModifiers::CONTROL);
+        h.app.on_terminal(edit);
+        assert!(!h.app.source.dirty(), "the edit is still in flight");
+        h.app.on_terminal(Event::Key(quit));
+
+        assert!(!h.app.quit, "the first quit must check pending input");
+        h.settle();
+        assert!(!h.app.quit);
+        assert_eq!(h.text(), "ba\n");
+        assert!(h.app.message.contains("Unsaved edits"));
+        h.ctrl('q');
+        assert!(h.app.quit);
+    }
+}
+
+#[test]
+fn quit_check_does_not_type_into_a_pending_vim_command() {
+    let mut h = Setup::vim("a\n").start();
+    h.typed("ib");
+    let control = |name| Event::Key(KeyEvent::new(KeyCode::Char(name), KeyModifiers::CONTROL));
+    h.app.on_terminal(control('v'));
+    h.app.on_terminal(control('q'));
+
+    h.settle();
+    assert!(!h.app.quit);
+    assert_eq!(h.text(), "ba\n");
 }
 
 #[test]

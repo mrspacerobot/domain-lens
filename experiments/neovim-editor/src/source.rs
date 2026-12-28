@@ -28,6 +28,10 @@ impl Source {
         &self.document
     }
 
+    pub fn saved_bytes(&self) -> &[u8] {
+        &self.saved
+    }
+
     pub fn dirty(&self) -> bool {
         self.dirty
     }

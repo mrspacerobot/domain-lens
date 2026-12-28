@@ -1,24 +1,28 @@
 //! Terminal events: the host's own keys, everything else on to Neovim.
 
-use ratatui::crossterm::event::{Event, KeyCode, KeyEvent, KeyModifiers};
+use ratatui::crossterm::event::{Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
 use ratatui::crossterm::event::{MouseEvent, MouseEventKind};
 use ratatui::layout::Rect;
 use rmpv::Value;
 
-use super::{App, Controls, grid_size};
+use super::{App, Controls, Quit, grid_size};
 use crate::input;
 
 impl App {
     pub fn on_terminal(&mut self, event: Event) -> bool {
-        if !matches!(
-            event,
+        if matches!(&event, Event::Key(key) if key.kind == KeyEventKind::Release) {
+            return false;
+        }
+        let moves_pointer = matches!(
+            &event,
             Event::Mouse(MouseEvent {
                 kind: MouseEventKind::Moved,
                 ..
             })
-        ) {
-            let quitting = matches!(&event, Event::Key(key) if is_quit(*key));
-            self.quit_armed &= quitting;
+        );
+        let quitting = matches!(&event, Event::Key(key) if is_quit(*key));
+        if !moves_pointer && !quitting {
+            self.quitting = Quit::Idle;
         }
         match event {
             Event::Key(key) => self.on_key(key),
@@ -31,7 +35,10 @@ impl App {
 
     fn on_key(&mut self, key: KeyEvent) {
         if is_quit(key) {
-            return self.ask_to_quit();
+            if key.kind == KeyEventKind::Press {
+                self.ask_to_quit();
+            }
+            return;
         }
         if key.code == KeyCode::F(2) {
             return self.toggle_controls();
@@ -139,12 +146,39 @@ impl App {
         if !self.responding {
             // Ends the hung process; `on_exit` then restores the edits.
             self.neovim.stop();
-        } else if !self.source.dirty() || self.quit_armed {
+            return;
+        }
+        match self.quitting {
+            Quit::Idle => self.check_quit(),
+            Quit::Confirm => self.quit = true,
+            Quit::Checking(_) => {
+                self.quitting = Quit::Confirm;
+                self.message =
+                    "Neovim has not confirmed the edits. Ctrl+Q again discards them.".to_owned();
+            }
+        }
+    }
+
+    fn check_quit(&mut self) {
+        // Input and paste can finish after the host receives Ctrl+Q. A
+        // deferred RPC lets their buffer notifications reach us first.
+        let args = vec!["return nil".into(), Value::Array(Vec::new())];
+        let id = self.neovim.request("nvim_exec_lua", args);
+        self.quitting = Quit::Checking(id);
+        self.message = "Checking for unsaved edits.".to_owned();
+    }
+
+    pub(super) fn quit_checked(&mut self, id: u64, confirmed: bool) -> bool {
+        if self.quitting != Quit::Checking(id) {
+            return false;
+        }
+        if confirmed && !self.source.dirty() {
             self.quit = true;
         } else {
-            self.quit_armed = true;
-            self.message = "Unsaved edits. Ctrl+Q again discards them.".to_owned();
+            self.quitting = Quit::Confirm;
+            self.message = "Unsaved edits may be present. Ctrl+Q again discards them.".to_owned();
         }
+        true
     }
 }
 

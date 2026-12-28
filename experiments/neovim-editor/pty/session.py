@@ -48,13 +48,15 @@ class Session:
         self.send(*(bytes([byte]) for byte in text))
 
     def saved(self):
-        files = list(self.tmp.glob("neovim-editor-*/*.py"))
+        files = list(self.tmp.glob("neovim-editor-*/source/*.py"))
         return files[0].read_bytes() if files else None
 
     def neovim(self):
         """The process ids of the Neovim started by the program."""
-        children = Path(f"/proc/{self.process.pid}/task").glob("*/children")
-        return [int(pid) for task in children for pid in task.read_text().split()]
+        children = subprocess.run(
+            ["ps", "-o", "pid=", "--ppid", str(self.process.pid)],
+            capture_output=True, text=True, check=False)
+        return [int(pid) for pid in children.stdout.split()]
 
     def started(self):
         return self.wait_for(lambda: b"INSERT" in self.output or b"NORMAL" in self.output)

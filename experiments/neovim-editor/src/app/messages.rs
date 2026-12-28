@@ -25,6 +25,9 @@ impl App {
     }
 
     fn on_response(&mut self, id: u64, error: &Value) -> bool {
+        if self.quit_checked(id, error.is_nil()) {
+            return true;
+        }
         if matches!(self.ping, Ping::Sent { id: sent, .. } if sent == id) {
             let was_hung = !self.responding;
             self.responding = true;
@@ -89,7 +92,7 @@ impl App {
             ending,
             final_newline: flag("eol")?,
             bom: flag("bomb")?,
-            ..self.source.document().format
+            blank_is_empty: flag("empty").unwrap_or(self.source.document().format.blank_is_empty),
         })
     }
 
@@ -116,6 +119,14 @@ impl App {
         // was UTF-8 when opened, so it stays that way.
         if lines.iter().any(|line| std::str::from_utf8(line).is_err()) {
             let reason = "a character is broken (not UTF-8); undo and try again";
+            self.message = format!("Not saved: {reason}");
+            return reason.into();
+        }
+        if lines
+            .iter()
+            .any(|line| line.contains(&b'\n') || line.contains(&0))
+        {
+            let reason = "the buffer contains a NUL byte; remove it and try again";
             self.message = format!("Not saved: {reason}");
             return reason.into();
         }

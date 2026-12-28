@@ -4,7 +4,7 @@
 use std::fs::{self, DirBuilder, OpenOptions};
 use std::io::{self, Write};
 use std::os::unix::fs::DirBuilderExt;
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -24,6 +24,7 @@ fn lock(removed: &Removed) -> MutexGuard<'_, bool> {
     removed.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
+const SOURCE: &str = "source";
 const STAGED: &str = "save.tmp";
 /// Neovim's private home, inside the directory so one cleanup removes both.
 const HOME: &str = "nvim-home";
@@ -34,6 +35,16 @@ impl Fixture {
     /// Refuses a parent inside a Git working tree, so a redirected TMPDIR
     /// cannot put the copy among repository files.
     pub fn create(parent: &Path, name: &str, contents: &[u8]) -> io::Result<Self> {
+        let mut parts = Path::new(name).components();
+        if !matches!(
+            (parts.next(), parts.next()),
+            (Some(Component::Normal(_)), None)
+        ) {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "expected a file name",
+            ));
+        }
         let parent = parent.canonicalize()?;
         if parent.ancestors().any(|dir| dir.join(".git").exists()) {
             let message = format!("{} is inside a Git repository", parent.display());
@@ -41,13 +52,14 @@ impl Fixture {
         }
         let directory = parent.join(unique_name()?);
         DirBuilder::new().mode(0o700).create(&directory)?;
-        let file = directory.join(name);
+        let file = directory.join(SOURCE).join(name);
         let fixture = Self {
             directory,
             file,
             keep: false,
             removed: Removed::default(),
         };
+        fs::create_dir(fixture.directory.join(SOURCE))?;
         fixture.save(contents)?;
         Ok(fixture)
     }
@@ -125,6 +137,7 @@ impl Cleanup {
         let _ = fs::remove_dir_all(self.directory.join(HOME));
         if !self.keep {
             let _ = fs::remove_file(&self.file);
+            let _ = fs::remove_dir(self.directory.join(SOURCE));
             let _ = fs::remove_dir(&self.directory);
         }
     }

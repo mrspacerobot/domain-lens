@@ -66,6 +66,12 @@ fn read_or(path: Option<&PathBuf>, example: &str) -> Result<Vec<u8>, String> {
 
 fn config(options: &Options) -> Result<Config, Box<dyn Error>> {
     let current = read_or(options.open.as_ref(), CURRENT)?;
+    let baseline = match (&options.baseline, &options.open) {
+        (Some(path), _) => read_or(Some(path), BASELINE)?,
+        (None, Some(_)) => current.clone(),
+        (None, None) => BASELINE.as_bytes().to_vec(),
+    };
+    let is_demo = options.open.is_none() && options.baseline.is_none();
     let flagged = CURRENT.lines().position(|line| line.contains(FLAGGED_LINE));
     let name = options.open.as_ref().and_then(|path| path.file_name());
     let name = name.map_or("ski_flow.py".into(), |name| name.to_string_lossy());
@@ -76,11 +82,11 @@ fn config(options: &Options) -> Result<Config, Box<dyn Error>> {
         program: program.ok_or(missing)?,
         scratch_parent: std::env::temp_dir(),
         name: name.into_owned(),
-        baseline: read_or(options.baseline.as_ref(), BASELINE)?,
+        baseline,
         current,
         flag: Flag {
             row: flagged.unwrap_or(0),
-            text: REASON.to_owned(),
+            text: if is_demo { REASON } else { "" }.to_owned(),
         },
         controls: options.controls,
         pane: render::editor_area(Rect::new(0, 0, width, height)),
@@ -128,8 +134,10 @@ fn run(app: &mut App, flow: &Flow) -> Result<(), Box<dyn Error>> {
     let mut redraw = true;
     while !app.quit && !stop.load(Ordering::Relaxed) {
         if redraw {
-            app.set_pane(render::editor_area(terminal.get_frame().area()));
-            terminal.draw(|frame| render::draw(frame, app, flow))?;
+            terminal.draw(|frame| {
+                app.set_pane(render::editor_area(frame.area()));
+                render::draw(frame, app, flow);
+            })?;
         }
         redraw = app.pump(TICK)?;
     }

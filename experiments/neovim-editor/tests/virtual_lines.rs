@@ -257,3 +257,15 @@ fn control_characters_in_either_version_are_drawn_as_text() {
     assert!(!screen.chars().any(char::is_control), "{screen:?}");
     assert!(h.shows("^[[2J"), "{:#?}", h.editor());
 }
+
+#[test]
+fn old_numbers_follow_their_text_above_and_below_the_same_line() {
+    let mut h = Setup::vim("keep\n")
+        .against("first\nsecond\nkeep\nfourth\nfifth\n")
+        .start();
+
+    let screen = h.editor().join("\n");
+    for row in ["1   - first", "2   - second", "4   - fourth", "5   - fifth"] {
+        assert!(screen.contains(row), "{row:?} in\n{screen}");
+    }
+}

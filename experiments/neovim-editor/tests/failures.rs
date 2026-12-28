@@ -5,12 +5,14 @@ mod common;
 use std::os::unix::fs::PermissionsExt;
 use std::path::PathBuf;
 use std::process::Command;
+use std::sync::mpsc;
+use std::thread;
 use std::time::{Duration, Instant};
 
 use common::{Scratch, Setup};
 use neovim_editor::app::{App, Config, Controls};
 use neovim_editor::{Flag, check_version};
-use ratatui::crossterm::event::{Event, KeyCode, KeyEvent};
+use ratatui::crossterm::event::{Event, KeyCode, KeyEvent, KeyModifiers};
 use ratatui::layout::Rect;
 use rmpv::Value;
 
@@ -108,6 +110,43 @@ fn a_hung_neovim_is_reported_and_can_be_restarted() {
     h.settle();
     assert!(!h.app.quit);
     assert_eq!(h.text(), "ab\n");
+}
+
+#[test]
+fn pasting_to_a_stopped_neovim_does_not_block_the_host() {
+    let mut h = Setup::standard("a\n").start();
+    h.typed("b");
+    let before = h.app.neovim_process_id();
+    let signal = |name: &str| {
+        let status = Command::new("kill")
+            .args([name, &before.to_string()])
+            .status();
+        assert!(status.expect("kill").success());
+    };
+    signal("-STOP");
+    thread::scope(|scope| {
+        // Release the child if the host gets stuck writing the paste.
+        let (queued, watchdog) = mpsc::channel();
+        let unblock = scope.spawn(move || {
+            if watchdog.recv_timeout(Duration::from_secs(3)).is_ok() {
+                return false;
+            }
+            signal("-CONT");
+            true
+        });
+        h.app.on_terminal(Event::Paste("x".repeat(128 * 1024)));
+        let _ = queued.send(());
+        assert!(
+            !unblock.join().expect("watchdog"),
+            "the paste blocked the host"
+        );
+    });
+    h.until("hang warning", |h| !h.app.responding);
+    let quit = KeyEvent::new(KeyCode::Char('q'), KeyModifiers::CONTROL);
+    h.app.on_terminal(Event::Key(quit));
+    h.until("restart", |h| h.app.neovim_process_id() != before);
+    h.settle();
+    assert_eq!(h.text(), "ba\n");
 }
 
 #[test]

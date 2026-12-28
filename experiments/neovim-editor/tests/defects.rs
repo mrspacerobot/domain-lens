@@ -214,7 +214,11 @@ fn s4_resizing_and_pointer_movement_keep_a_pending_command() {
 fn s6_cleanup_removes_a_half_saved_file_and_a_late_save_puts_nothing_back() {
     let scratch = common::Scratch::new();
     let copy = Fixture::create(&scratch.0, "file.py", b"old").expect("fixture");
-    std::fs::write(copy.path().with_file_name("save.tmp"), "new").expect("staged");
+    std::fs::write(
+        copy.path().ancestors().nth(2).unwrap().join("save.tmp"),
+        "new",
+    )
+    .expect("staged");
     copy.cleanup().remove();
     assert_eq!(scratch.entries(), 0);
     assert!(copy.save(b"later").is_err());
@@ -292,4 +296,16 @@ fn the_hosts_copy_follows_the_buffer_after_every_line_is_deleted() {
     assert_eq!(h.text(), "a\nb\n\n");
     let lines = h.lua("return vim.api.nvim_buf_line_count(0)");
     assert_eq!(lines.as_u64(), Some(3));
+}
+
+#[test]
+fn fixture_file_names_do_not_collide_with_editor_files() {
+    let scratch = common::Scratch::new();
+    for name in ["save.tmp", "nvim-home", "source", "unsaved-edits"] {
+        let mut copy = Fixture::create(&scratch.0, name, b"old").expect("fixture");
+        copy.save(b"new").expect("save");
+        let recovered = copy.recover(b"unsaved").expect("recovery");
+        assert_eq!(std::fs::read(copy.path()).unwrap(), b"new");
+        assert_eq!(std::fs::read(recovered).unwrap(), b"unsaved");
+    }
 }

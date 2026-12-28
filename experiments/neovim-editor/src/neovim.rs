@@ -3,8 +3,8 @@
 use std::collections::VecDeque;
 use std::io;
 use std::path::Path;
-use std::process::{Child, ChildStdin, ExitStatus};
-use std::sync::mpsc::{Receiver, Sender};
+use std::process::{Child, ExitStatus};
+use std::sync::mpsc::{self, Receiver, Sender};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -28,7 +28,7 @@ const STARTUP_LIMIT: Duration = Duration::from_secs(5);
 
 pub struct Neovim {
     child: Child,
-    input: ChildStdin,
+    input: Sender<Value>,
     instance: u32,
     next_id: u64,
 }
@@ -40,8 +40,18 @@ impl Neovim {
         (instance, inbox): (u32, Sender<Incoming>),
     ) -> io::Result<Self> {
         let mut child = process::start(program, home)?;
-        let input = child.stdin.take().ok_or_else(closed)?;
+        let mut stdin = child.stdin.take().ok_or_else(closed)?;
         let output = child.stdout.take().ok_or_else(closed)?;
+        let (input, outgoing) = mpsc::channel();
+        // A stopped child can fill its pipe during a paste. Keep writes in
+        // order but off the event loop so its hang detector can still run.
+        thread::spawn(move || {
+            for message in outgoing {
+                if rpc::write(&mut stdin, &message).is_err() {
+                    break;
+                }
+            }
+        });
         thread::spawn(move || {
             let send = |message| inbox.send(Incoming::Neovim { instance, message });
             rpc::read_all(output, |message| send(Some(message)).is_ok());
@@ -68,12 +78,12 @@ impl Neovim {
         self.next_id += 1;
         let message = rpc::request(self.next_id, method, params);
         // A Neovim that is gone is reported by its closed output.
-        let _ = rpc::write(&mut self.input, &message);
+        let _ = self.input.send(message);
         self.next_id
     }
 
     pub fn respond(&mut self, id: u64, result: Value) {
-        let _ = rpc::write(&mut self.input, &rpc::response(id, Value::Nil, result));
+        let _ = self.input.send(rpc::response(id, Value::Nil, result));
     }
 
     /// Waits for the answer, for use during startup only. Anything else that

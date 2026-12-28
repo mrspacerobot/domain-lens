@@ -277,7 +277,13 @@ impl Harness {
     }
 
     pub fn fixture_directory(&self) -> &Path {
-        self.app.source.fixture.path().parent().expect("directory")
+        self.app
+            .source
+            .fixture
+            .path()
+            .ancestors()
+            .nth(2)
+            .expect("directory")
     }
 
     /// Handles messages until `done`, for what happens without input.

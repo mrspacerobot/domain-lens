@@ -42,8 +42,7 @@ local function reveal()
   revealed_line = view.lnum
   local height, count = api.nvim_win_get_height(0), api.nvim_buf_line_count(buffer)
   reveal_above(view, height)
-  local trails = #(View.filler[count] or {}) > (View.above_count[count] or 0)
-  if view.lnum == count and trails then reveal_end(view, height) end
+  if view.lnum == count and View.has_trailing_deletions then reveal_end(view, height) end
   View.reveal_start()
 end
 

@@ -20,5 +20,5 @@ int                    │   24 +         return WeatherReport(name, snowfall)
                        │33 28       def snowfall(self, resort: str) -> int:
                        │34    -         return {"Snow Peak": 18, "Pine Ridge": 7
                        │   29 +         return {"Snow Peak": 18, "Pine Ridge": 9
-                       │-- INSERT --                          20,1           Bot
+                       │-- INSERT --
 ^S save ^Q quit F2 vim ^C ^X ^V ^Z ^Y F4 deleted

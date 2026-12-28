@@ -202,7 +202,7 @@ fn editing_and_saving_leave_no_swap_undo_backup_or_shada_file() {
         .into_iter()
         .filter(|path| !path.starts_with(directory.join("nvim-home")))
         .collect();
-    assert_eq!(outside, [directory.join("file.py")]);
+    assert_eq!(outside, [h.app.source.fixture.path()]);
     let left: Vec<String> = files(&directory.join("nvim-home"))
         .iter()
         .map(|path| path.display().to_string())

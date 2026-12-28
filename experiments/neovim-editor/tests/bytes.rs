@@ -136,3 +136,36 @@ fn config(scratch: &std::path::Path, current: &[u8]) -> Config {
         pane: ratatui::layout::Rect::new(0, 0, 40, 10),
     }
 }
+
+#[test]
+fn reload_restores_the_last_saved_lines_and_byte_format() {
+    let mut h = Setup::vim("one\n").start();
+    h.typed(":set fileformat=dos bomb noeol\n:w\n");
+    let saved = b"\xef\xbb\xbfone";
+    assert_eq!(h.file(), saved);
+    h.typed("A!\x1b:set fileformat=unix nobomb eol\n:e!\n");
+
+    assert_eq!(h.app.source.document().encode(), saved);
+    assert!(!h.app.source.dirty());
+    assert_eq!(h.saved(), saved);
+}
+
+#[test]
+fn restart_preserves_edits_and_reload_still_uses_the_last_save() {
+    let mut h = Setup::vim("one\r\n").start();
+    h.typed(":set bomb\n:w\nAtwo\x1b:set nobomb fileformat=unix\n");
+    let process = h.app.neovim_process_id();
+    let exited = std::process::Command::new("kill")
+        .args(["-9", &process.to_string()])
+        .status()
+        .unwrap();
+    assert!(exited.success());
+    h.until("restart", |h| h.app.neovim_process_id() != process);
+    h.settle();
+
+    assert!(h.app.source.dirty());
+    assert_eq!(h.text(), "onetwo\n");
+    h.typed(":e!\n");
+    assert_eq!(h.saved(), b"\xef\xbb\xbfone\r\n");
+    assert!(!h.app.source.dirty());
+}

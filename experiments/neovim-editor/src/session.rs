@@ -31,6 +31,7 @@ pub struct Contents<'a> {
     pub name: &'a str,
     pub baseline: &'a str,
     pub document: &'a Document,
+    pub saved: Option<&'a Document>,
     pub flag: &'a Flag,
 }
 
@@ -106,18 +107,29 @@ fn lines(document: &Document) -> Value {
 }
 
 fn host_options(client: u64, contents: &Contents<'_>) -> Value {
-    let format = contents.document.format;
+    let mut options = vec![
+        ("channel", client.into()),
+        ("name", format!("domainlens://{}", contents.name).into()),
+        ("current", document_options(contents.document)),
+    ];
+    if let Some(saved) = contents.saved {
+        options.push(("saved", document_options(saved)));
+    }
+    rpc::map(options)
+}
+
+fn document_options(document: &Document) -> Value {
+    let format = document.format;
     let fileformat = match format.ending {
         LineEnding::Lf => "unix",
         LineEnding::CrLf => "dos",
     };
     rpc::map(vec![
-        ("channel", client.into()),
-        ("name", format!("domainlens://{}", contents.name).into()),
-        ("lines", lines(contents.document)),
+        ("lines", lines(document)),
         ("fileformat", fileformat.into()),
         ("eol", format.final_newline.into()),
         ("bomb", format.bom.into()),
+        ("empty", format.blank_is_empty.into()),
     ])
 }
 

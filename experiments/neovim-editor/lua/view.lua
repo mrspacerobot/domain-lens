@@ -8,12 +8,14 @@ local buffer = View.buffer
 
 local marks = api.nvim_create_namespace('domain_lens_view')
 local anchors = api.nvim_create_namespace('domain_lens_anchor')
-local flag_anchor = api.nvim_buf_set_extmark(buffer, anchors, options.flag.row, 0, {})
+local flag_anchor
+if options.flag.text ~= '' and options.flag.row < api.nvim_buf_line_count(buffer) then
+  flag_anchor = api.nvim_buf_set_extmark(buffer, anchors, options.flag.row, 0, {})
+end
 
 local old_numbers, added = {}, {}
--- filler[line]: gutter text for each virtual line attributed to that line.
--- above_count[line]: how many of those stand above it.
-local filler, above_count = {}, {}
+-- Number of virtual rows above each current line.
+local above_count = {}
 -- Blocks of deleted lines by the row they precede; `pages` for tall ones.
 local blocks, pages = {}, {}
 View.pages = pages
@@ -43,8 +45,9 @@ local function compare()
   return diff(options.baseline, current_text(), { result_type = 'indices', algorithm = 'histogram' })
 end
 
+local function number(value) return string.format('%' .. digits .. 's', value or '') end
+
 local function gutter_text(old, new, sign, group)
-  local function number(value) return string.format('%' .. digits .. 's', value or '') end
   return string.format('%%#DLNumber#%s %s %%#%s#%s %%*', number(old), number(new), group, sign)
 end
 
@@ -79,12 +82,12 @@ local function deleted_rows(block)
     first, last = page * size + 1, math.min((page + 1) * size, total)
     local note = string.format('… deleted lines %d-%d of %d: F4 next, Shift+F4 back',
       first, last, total)
-    rows[1] = { text = note, group = 'DLNote', gutter = gutter_text(nil, nil, '-', 'DLRemovedSign') }
+    rows[1] = { text = note, group = 'DLNote', sign = '-', sign_group = 'DLRemovedSign' }
   end
   for index = first, last do
     local old = block.first + index - 1
     rows[#rows + 1] = { text = baseline_lines[old] or '', group = 'DLRemoved',
-      gutter = gutter_text(old, nil, '-', 'DLRemovedSign') }
+      old = old, sign = '-', sign_group = 'DLRemovedSign' }
   end
   return rows
 end
@@ -93,14 +96,19 @@ end
 local function show_rows(row, rows, above)
   if #rows == 0 then return end
   local lines = {}
-  local line = row + 1
-  filler[line] = filler[line] or {}
   for index, item in ipairs(rows) do
-    lines[index] = { { item.text, item.group } }
-    table.insert(filler[line], item.gutter)
+    -- The row carries its own number because v:virtnum order differs between
+    -- Neovim releases and can overlap for virtual rows above and below a line.
+    lines[index] = {
+      { number(item.old) .. ' ' .. number(nil) .. ' ', 'DLNumber' },
+      { item.sign .. ' ', item.sign_group },
+      { item.text, item.group },
+    }
   end
-  api.nvim_buf_set_extmark(buffer, marks, row, 0,
-    { virt_lines = lines, virt_lines_above = above, virt_lines_overflow = 'scroll' })
+  api.nvim_buf_set_extmark(buffer, marks, row, 0, {
+    virt_lines = lines, virt_lines_above = above, virt_lines_leftcol = true,
+    virt_lines_overflow = 'scroll',
+  })
 end
 
 local function find_blocks(hunks)
@@ -125,18 +133,20 @@ local function mark_added(hunks)
 end
 
 local function flag_row()
-  return api.nvim_buf_get_extmark_by_id(buffer, anchors, flag_anchor, {})[1]
+  if not flag_anchor then return nil end
+  local row = api.nvim_buf_get_extmark_by_id(buffer, anchors, flag_anchor, {})[1]
+  return math.min(row, api.nvim_buf_line_count(buffer) - 1)
 end
 
 local function flag_item()
-  return { text = options.flag.text, group = 'DLFlag', gutter = gutter_text(nil, nil, '!', 'DLFlag') }
+  return { text = options.flag.text, group = 'DLFlag', sign = '!', sign_group = 'DLFlag' }
 end
 
 -- Above a line come its deleted lines, then its flag. Lines deleted after the
 -- last line go below it.
 local function place_virtual_lines(count)
   local above, trailing = {}, nil
-  filler, above_count = {}, {}
+  above_count = {}
   for _, block in ipairs(blocks) do
     if block.row < count then
       above[block.row] = vim.list_extend(above[block.row] or {}, deleted_rows(block))
@@ -144,12 +154,14 @@ local function place_virtual_lines(count)
       trailing = block
     end
   end
-  above[flag_row()] = vim.list_extend(above[flag_row()] or {}, { flag_item() })
+  local flag = flag_row()
+  if flag then above[flag] = vim.list_extend(above[flag] or {}, { flag_item() }) end
   for row, rows in pairs(above) do
     show_rows(row, rows, true)
     above_count[row + 1] = #rows
   end
   if trailing then show_rows(count - 1, deleted_rows(trailing), false) end
+  View.has_trailing_deletions = trailing ~= nil
 end
 
 function View.refresh()
@@ -167,16 +179,13 @@ function View.refresh()
   find_blocks(hunks)
   mark_added(hunks)
   place_virtual_lines(count)
-  View.filler, View.above_count, View.blocks = filler, above_count, blocks
+  View.above_count, View.blocks = above_count, blocks
   -- Not yet defined while the first view is being built.
   if View.reveal_start then View.reveal_start() end
 end
 
 function View.gutter(line, virtual)
-  if virtual < 0 then
-    return (filler[line] or {})[-virtual] or gutter_text(nil, nil, ' ', 'DLNumber')
-  end
-  if virtual > 0 then return gutter_text(nil, nil, ' ', 'DLNumber') end
+  if virtual ~= 0 then return gutter_text(nil, nil, ' ', 'DLNumber') end
   local sign, group = ' ', 'DLNumber'
   if added[line] then sign, group = '+', 'DLAddedSign' end
   return gutter_text(old_numbers[line], line, sign, group)
@@ -210,7 +219,7 @@ local function watch()
 end
 
 highlights()
-vim.o.wrap, vim.o.sidescroll, vim.o.laststatus = false, 1, 0
+vim.o.wrap, vim.o.sidescroll, vim.o.laststatus, vim.o.ruler = false, 1, 0, false
 -- A closed fold would hide deleted lines and flags, so none is ever drawn closed.
 vim.o.foldminlines = 999999
 vim.o.statuscolumn = '%{%v:lua.DomainLens.gutter(v:lnum, v:virtnum)%}'

@@ -59,7 +59,16 @@ enum Ping {
     Sent { id: u64, at: Instant },
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Quit {
+    Idle,
+    Checking(u64),
+    Confirm,
+}
+
 pub struct App {
+    // Stop Neovim before its private directory is removed by Source.
+    neovim: Neovim,
     pub source: Source,
     pub grid: Grid,
     pub controls: Controls,
@@ -67,13 +76,12 @@ pub struct App {
     pub quit: bool,
     pub responding: bool,
     pane: Rect,
-    neovim: Neovim,
     config: Config,
     inbox: Receiver<Incoming>,
     sender: Sender<Incoming>,
     backlog: VecDeque<Incoming>,
     ping: Ping,
-    quit_armed: bool,
+    quitting: Quit,
     pointer_held: bool,
     /// Columns taken by Neovim's line numbers and change marks.
     gutter: u16,
@@ -109,7 +117,7 @@ impl App {
             sender,
             backlog,
             ping: Ping::Due(Instant::now() + PING_EVERY),
-            quit_armed: false,
+            quitting: Quit::Idle,
             pointer_held: false,
             buffer_lost: false,
             gutter: 0,
@@ -184,6 +192,7 @@ impl App {
         let next = (self.neovim.instance() + 1, self.pane);
         self.neovim = open(&self.config, &self.source, next, channel)?;
         self.responding = true;
+        self.quitting = Quit::Idle;
         self.ping = Ping::Due(Instant::now() + PING_EVERY);
         self.set_controls(self.controls);
         self.message = match self.source.dirty() {
@@ -268,10 +277,16 @@ fn open(
         instance,
         size: grid_size(pane),
     };
+    let saved = source
+        .dirty()
+        .then(|| Document::decode(source.saved_bytes()))
+        .transpose()
+        .map_err(io::Error::other)?;
     let contents = Contents {
         name: &config.name,
         baseline: document::text_of(&config.baseline).map_err(io::Error::other)?,
         document: source.document(),
+        saved: saved.as_ref(),
         flag: &config.flag,
     };
     session::open(launch, contents, channel)
