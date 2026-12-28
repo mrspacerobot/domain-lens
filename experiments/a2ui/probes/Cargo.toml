@@ -1,0 +1,16 @@
+# Feeds the same surface to the published A2UI crates. It is separate from the
+# prototype so that none of these dependencies count against it.
+[workspace]
+
+[package]
+name = "a2ui-probes"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+a2ui-base = "=0.3.1"
+a2ui-core = "=0.3.0"
+a2ui-types = "=0.3.0"
+a2ui-validation = "=0.3.0"
+serde_json = "1"
