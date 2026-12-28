@@ -12,6 +12,7 @@ publish = false
 [dependencies]
 domain-lens = { path = "../.." }
 ratatui = "0.30.2"
+rustix = { version = "1.1", features = ["event"] }
 signal-hook = "0.3.18"
 similar = "3.3.0"
 unicode-segmentation = "1.14.0"

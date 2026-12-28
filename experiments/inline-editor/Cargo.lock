@@ -683,6 +683,7 @@ dependencies = [
  "ratatui",
  "ratatui-code-editor",
  "ratatui-textarea",
+ "rustix",
  "signal-hook",
  "similar 3.3.0",
  "unicode-segmentation",

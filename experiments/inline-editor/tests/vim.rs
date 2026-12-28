@@ -113,8 +113,9 @@ fn visual_highlight_includes_the_cursor_and_paste_replaces_it() {
 #[test]
 fn linewise_commands_on_empty_and_trailing_rows() {
     let mut h = vim("rows", "", "a\n");
-    h.typed("yyjddp");
-    assert_eq!(h.text(), "a\na\n");
+    // There is no line below: j stays, so dd and p act on the one line.
+    h.typed("jddp");
+    assert_eq!(h.saved_bytes(), b"a\n");
     let mut empty = vim("rows-empty", "", "x");
     empty.typed("ddp");
     assert_eq!(empty.saved_bytes(), b"x");

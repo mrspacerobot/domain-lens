@@ -27,7 +27,7 @@ def check(name, passed):
 
 
 class Session:
-    def __init__(self, binary, work, arguments=(), size=(40, 140)):
+    def __init__(self, binary, work, arguments=(), size=(40, 140), controlling=True):
         self.tmp = Path(tempfile.mkdtemp(prefix="pty-", dir=work))
         self.master, self.slave = os.openpty()
         fcntl.ioctl(self.slave, termios.TIOCSWINSZ, struct.pack("HHHH", *size, 0, 0))
@@ -37,7 +37,7 @@ class Session:
             [binary, *arguments], stdin=self.slave, stdout=self.slave, stderr=self.slave,
             env={**os.environ, "TMPDIR": str(self.tmp), "TERM": "xterm-256color"},
             start_new_session=True,
-            preexec_fn=lambda: fcntl.ioctl(0, termios.TIOCSCTTY, 0))
+            preexec_fn=(lambda: fcntl.ioctl(0, termios.TIOCSCTTY, 0)) if controlling else None)
 
     def drain(self, seconds=0.03):
         end = time.monotonic() + seconds
@@ -159,12 +159,53 @@ def leaving(binary, work):
         s.tmp.rmdir()
 
 
+def hangup(binary, work):
+    """The terminal disappears: the program must end and remove the copy.
+
+    Closing the pty master is what a closed window does. With a controlling
+    terminal the kernel also sends SIGHUP; without one nothing but the end of
+    input tells the program, as when a parent shell does not forward it.
+    """
+    for name, controlling in [("closed terminal", True), ("closed, no SIGHUP", False),
+                              ("SIGHUP alone", None)]:
+        s = Session(binary, work, controlling=controlling is not False).started()
+        if controlling is None:
+            s.process.send_signal(signal.SIGHUP)
+        else:
+            os.close(s.master)
+        ended = wait_for_exit(s.process, 5)
+        check(f"{name}: the program ends", ended)
+        if not ended:
+            s.process.kill()
+            s.process.wait()
+        check(f"{name}: disposable copy removed", not any(s.tmp.iterdir()))
+        if controlling is None:
+            os.close(s.master)
+        os.close(s.slave)
+        remove_session_directory(s)
+
+
+def wait_for_exit(process, seconds):
+    try:
+        process.wait(seconds)
+        return True
+    except subprocess.TimeoutExpired:
+        return False
+
+
+def remove_session_directory(session):
+    for copy in session.tmp.glob("inline-editor-*/ski_flow.py"):
+        copy.unlink()
+        copy.parent.rmdir()
+    session.tmp.rmdir()
+
+
 def main():
     if len(sys.argv) != 3:
         sys.exit(__doc__)
     binary, work = Path(sys.argv[1]).resolve(), Path(sys.argv[2]).resolve()
     work.mkdir(parents=True, exist_ok=True)
-    for scenario in (standard, mouse, vim, leaving):
+    for scenario in (standard, mouse, vim, leaving, hangup):
         scenario(str(binary), work)
     print(f"{len(failures)} failures")
     sys.exit(1 if failures else 0)

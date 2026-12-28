@@ -5,7 +5,7 @@ use std::path::Path;
 use ratatui::crossterm::event::{Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
 use ratatui::crossterm::event::{MouseButton, MouseEvent, MouseEventKind};
 
-use crate::editor::Editor;
+use crate::editor::{Controls, Editor};
 use crate::fixture::Fixture;
 use crate::projection::Projection;
 use crate::view::View;
@@ -21,7 +21,10 @@ pub struct App {
     saved: String,
     pub message: String,
     pub quit: bool,
-    quit_warned: bool,
+    /// The unsaved source the quit warning was about.
+    quit_warned: Option<String>,
+    /// Whether the held mouse button went down on the source.
+    dragging: bool,
     /// Scroll to the cursor at the next draw.
     pub follow: bool,
 }
@@ -36,7 +39,8 @@ impl App {
             saved: current.to_owned(),
             message: String::new(),
             quit: false,
-            quit_warned: false,
+            quit_warned: None,
+            dragging: false,
             follow: true,
         })
     }
@@ -77,7 +81,11 @@ impl App {
     }
 
     fn editing_key(&mut self, key: KeyEvent) {
-        let extend = key.modifiers.contains(KeyModifiers::SHIFT) || self.editor.selecting();
+        // Vim selects in visual mode only, whatever Shift says.
+        let extend = match self.editor.controls {
+            Controls::Standard => key.modifiers.contains(KeyModifiers::SHIFT),
+            Controls::Vim(_) => self.editor.selecting(),
+        };
         match key.code {
             KeyCode::PageUp => self.page(-1, extend),
             KeyCode::PageDown => self.page(1, extend),
@@ -88,15 +96,18 @@ impl App {
         }
     }
 
-    fn request_quit(&mut self, warned: bool) {
-        self.quit = !self.dirty() || warned;
+    fn request_quit(&mut self, warned: Option<String>) {
+        self.editor.cancel_pending();
+        let text = self.editor.buffer.text();
+        self.quit = !self.dirty() || warned.as_deref() == Some(text);
         if !self.quit {
-            self.quit_warned = true;
+            self.quit_warned = Some(text.to_owned());
             self.message = "Unsaved edits: Ctrl+S saves, Ctrl+Q again discards".into();
         }
     }
 
     fn save(&mut self) {
+        self.editor.cancel_pending();
         let text = self.editor.buffer.text();
         match self.fixture.save(text.as_bytes()) {
             Ok(()) => {
@@ -108,38 +119,54 @@ impl App {
     }
 
     fn scroll(&mut self, rows: isize) {
+        self.editor.cancel_pending();
         let projection = self.projection();
         self.view.scroll(rows, &projection);
         self.follow = false;
     }
 
     /// Pages by display rows and puts the cursor on the first source row now
-    /// shown (the last one when the view is already at the bottom). A page of
-    /// only deleted rows leaves the cursor, so any block can be read through.
+    /// shown, or on the last one when paging down reaches the end. The cursor
+    /// never moves against the key; a page of only deleted rows leaves it, so
+    /// any block can be read through.
     fn page(&mut self, direction: isize, extend: bool) {
+        self.editor.cancel_pending();
         let projection = self.projection();
-        let rows = self.view.height().saturating_sub(1).max(1) as isize;
+        let rows = self.view.height().saturating_sub(1).max(1);
         let before = self.view.top;
-        self.view.scroll(direction * rows, &projection);
+        self.view.scroll(direction * rows as isize, &projection);
         self.follow = false;
-        let at_bottom = direction > 0 && self.view.top == before;
-        if let Some(row) = self.view.source_row(&projection, at_bottom) {
-            let target = projection.boundary(self.editor.buffer.text(), row);
+        let at_end = direction > 0 && self.view.top.abs_diff(before) < rows;
+        let Some(row) = self.view.source_row(&projection, at_end) else {
+            return;
+        };
+        let target = projection.boundary(self.editor.buffer.text(), row);
+        let cursor = self.editor.buffer.cursor();
+        let onward = if direction > 0 {
+            target > cursor
+        } else {
+            target < cursor
+        };
+        if onward {
             self.editor.buffer.move_to(target, extend);
+            self.editor.stay_on_character();
         }
     }
 
     fn on_mouse(&mut self, mouse: MouseEvent) {
         match mouse.kind {
-            MouseEventKind::Down(MouseButton::Left) => self.click(mouse, false),
-            MouseEventKind::Drag(MouseButton::Left) => self.click(mouse, true),
+            MouseEventKind::Down(MouseButton::Left) => self.dragging = self.click(mouse, false),
+            MouseEventKind::Drag(MouseButton::Left) if self.dragging => {
+                self.click(mouse, true);
+            }
             MouseEventKind::ScrollUp => self.scroll(-WHEEL_ROWS),
             MouseEventKind::ScrollDown => self.scroll(WHEEL_ROWS),
             _ => {}
         }
     }
 
-    fn click(&mut self, mouse: MouseEvent, extend: bool) {
+    /// Returns whether the pointer was on the source.
+    fn click(&mut self, mouse: MouseEvent, extend: bool) -> bool {
         let projection = self.projection();
         let source = self.editor.buffer.text();
         let hit = self.view.hit(&projection, source, mouse.column, mouse.row);
@@ -150,5 +177,6 @@ impl App {
             // line may be below the screen, and the row must not jump away.
             self.follow = false;
         }
+        hit.is_some()
     }
 }

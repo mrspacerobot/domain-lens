@@ -52,6 +52,15 @@ impl Fixture {
         saved
     }
 
+    /// What another thread needs to remove the copy.
+    pub fn cleanup(&self) -> Cleanup {
+        Cleanup {
+            directory: self.directory.clone(),
+            file: self.file.clone(),
+            keep: self.keep,
+        }
+    }
+
     /// Leaves the copy on disk for inspection.
     pub fn keep(&mut self) {
         self.keep = true;
@@ -59,9 +68,21 @@ impl Fixture {
 }
 
 impl Drop for Fixture {
-    // Removes only what this value created; `remove_dir` fails, harmlessly,
-    // if anything else appeared in the directory.
     fn drop(&mut self) {
+        self.cleanup().remove();
+    }
+}
+
+pub struct Cleanup {
+    directory: PathBuf,
+    file: PathBuf,
+    keep: bool,
+}
+
+impl Cleanup {
+    // Removes only what the fixture created; `remove_dir` fails, harmlessly,
+    // if anything else appeared in the directory.
+    pub fn remove(&self) {
         if !self.keep {
             let _ = fs::remove_file(&self.file);
             let _ = fs::remove_dir(&self.directory);

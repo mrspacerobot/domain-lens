@@ -1,16 +1,15 @@
 //! `inline-editor [--vim] [--keep]`. Edits a temporary copy of the ski example.
 
 use std::error::Error;
-use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::Ordering;
 use std::time::Duration;
 
 use inline_editor::app::App;
+use inline_editor::hangup;
 use inline_editor::render::{self, Flow};
 use inline_editor::terminal::Session;
 use ratatui::crossterm::event;
 use ratatui::{DefaultTerminal, Terminal, backend::CrosstermBackend};
-use signal_hook::consts::{SIGHUP, SIGINT, SIGTERM};
 
 const BASELINE: &str = include_str!("../../../examples/ski_flow.py");
 const CURRENT: &str = include_str!("../fixtures/ski_current.py");
@@ -54,7 +53,7 @@ fn main() -> Result<(), Box<dyn Error>> {
 }
 
 fn run(app: &mut App, flow: &Flow, options: &Options) -> Result<(), Box<dyn Error>> {
-    let stop = stop_signals()?;
+    let stop = hangup::watch(app.fixture.cleanup())?;
     let _session = Session::enter()?;
     let mut terminal: DefaultTerminal = Terminal::new(CrosstermBackend::new(std::io::stdout()))?;
     while !app.quit && !stop.load(Ordering::Relaxed) {
@@ -68,13 +67,4 @@ fn run(app: &mut App, flow: &Flow, options: &Options) -> Result<(), Box<dyn Erro
         }
     }
     Ok(())
-}
-
-/// Ends the loop on a signal, so the terminal and the copy are cleaned up.
-fn stop_signals() -> std::io::Result<Arc<AtomicBool>> {
-    let stop = Arc::new(AtomicBool::new(false));
-    for signal in [SIGTERM, SIGINT, SIGHUP] {
-        signal_hook::flag::register(signal, Arc::clone(&stop))?;
-    }
-    Ok(stop)
 }

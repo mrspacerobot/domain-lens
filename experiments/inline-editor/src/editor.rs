@@ -38,6 +38,8 @@ pub struct Clipboard {
     pub text: String,
     /// Set by Vim's `yy`/`dd`: `text` is whole lines without the last newline.
     pub linewise: bool,
+    /// That newline, or empty when the line had none.
+    pub ending: String,
 }
 
 #[derive(Debug)]
@@ -66,7 +68,8 @@ impl Editor {
         };
         let cursor = self.buffer.cursor();
         self.buffer.move_to(cursor, false);
-        self.pending = None;
+        self.cancel_pending();
+        self.stay_on_character();
     }
 
     /// A mouse press (or drag, when `extend`). In Vim a drag starts visual
@@ -82,6 +85,11 @@ impl Editor {
         self.pending = None;
         self.buffer.move_to(position, extend);
         self.stay_on_character();
+    }
+
+    /// Drops the first key of a two-key Vim command.
+    pub(crate) fn cancel_pending(&mut self) {
+        self.pending = None;
     }
 
     /// Whether cursor movement should extend the selection by itself.
@@ -115,6 +123,7 @@ impl Editor {
             self.clipboard = Clipboard {
                 text: selected.to_owned(),
                 linewise: false,
+                ending: String::new(),
             };
         }
     }
@@ -134,6 +143,10 @@ impl Editor {
     /// Inserts pasted text at the cursor, or over a selection, as one undo
     /// step.
     pub fn paste_text(&mut self, pasted: &str) {
+        self.cancel_pending();
+        if pasted.is_empty() {
+            return;
+        }
         let replacing_visual = self.selecting() && self.buffer.selection().is_some();
         if replacing_visual {
             self.select_under_cursor();
@@ -177,10 +190,11 @@ impl Editor {
         if start == source.len() && start > 0 {
             return;
         }
-        let line = source[start..end].to_owned();
+        let next = text::next_line_start(source, start);
         self.clipboard = Clipboard {
-            text: line,
+            text: source[start..end].to_owned(),
             linewise: true,
+            ending: source[end..next].to_owned(),
         };
     }
 
@@ -204,12 +218,20 @@ impl Editor {
     /// whether the file ends in a newline.
     pub(crate) fn put_lines(&mut self, below: bool) {
         if self.buffer.text().is_empty() {
-            return self.paste();
+            return self.put_in_empty_file();
         }
         let (at, block, landed) = self.line_insertion(below);
         self.buffer.end_group();
         self.buffer.replace(at..at, &block);
         self.buffer.move_to(landed, false);
+    }
+
+    // The lines come back as they were, with or without their newline.
+    fn put_in_empty_file(&mut self) {
+        let block = format!("{}{}", self.clipboard.text, self.clipboard.ending);
+        self.buffer.end_group();
+        self.buffer.replace(0..0, &block);
+        self.buffer.move_to(0, false);
     }
 
     /// Where to insert, what to insert, and where the cursor lands.
@@ -223,6 +245,10 @@ impl Editor {
         if below && after == source.len() && !source.ends_with('\n') {
             return (at, format!("{newline}{lines}"), at + newline.len());
         }
-        (at, format!("{lines}{newline}"), at)
+        let ending = match self.clipboard.ending.as_str() {
+            "" => newline,
+            own => own,
+        };
+        (at, format!("{lines}{ending}"), at)
     }
 }

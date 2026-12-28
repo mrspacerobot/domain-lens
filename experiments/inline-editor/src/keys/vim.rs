@@ -31,15 +31,17 @@ impl Editor {
         let back = text::previous(source, at).max(start);
         self.buffer.move_to(back, false);
         self.controls = Controls::Vim(VimMode::Normal);
+        self.stay_on_character();
     }
 
     fn vim_normal(&mut self, key: KeyEvent) {
-        if let Some(first) = self.pending.take() {
-            self.vim_pair(first, key.code);
-        } else if key.modifiers.contains(KeyModifiers::CONTROL) {
-            if key.code == KeyCode::Char('r') {
+        if modified_letter(key) {
+            self.cancel_pending();
+            if key.code == KeyCode::Char('r') && key.modifiers == KeyModifiers::CONTROL {
                 self.buffer.redo();
             }
+        } else if let Some(first) = self.pending.take() {
+            self.vim_pair(first, key.code);
         } else if !self.vim_motion(key, false) {
             self.vim_command(key.code);
         }
@@ -118,7 +120,24 @@ impl Editor {
         if after && at < text::line_end(source, at) {
             self.buffer.move_to(text::next(source, at), false);
         }
+        self.put_characters();
+    }
+
+    /// As in Vim, the cursor ends on the last character put, or at the start
+    /// when the text has several lines.
+    fn put_characters(&mut self) {
+        if self.clipboard.text.is_empty() {
+            return;
+        }
+        let selected = self.highlighted().filter(|_| self.selecting());
+        let start = selected.map_or(self.buffer.cursor(), |range| range.start);
+        let several_lines = self.clipboard.text.contains('\n');
         self.paste();
+        let target = match several_lines {
+            true => start,
+            false => text::previous(self.buffer.text(), self.buffer.cursor()),
+        };
+        self.buffer.move_to(target, false);
     }
 
     fn vim_motion(&mut self, key: KeyEvent, extend: bool) -> bool {
@@ -150,6 +169,7 @@ impl Editor {
         if self.controls != Controls::Vim(VimMode::Normal) {
             return;
         }
+        self.leave_end_row(false);
         let (source, at) = (self.buffer.text(), self.buffer.cursor());
         let start = text::line_start(source, at);
         if at > start && at == text::line_end(source, at) {
@@ -157,22 +177,37 @@ impl Editor {
         }
     }
 
+    // The row after a final newline is not a line in Vim.
+    fn leave_end_row(&mut self, extend: bool) {
+        let source = self.buffer.text();
+        if self.buffer.cursor() == source.len() && source.ends_with('\n') {
+            self.buffer.move_vertically(-1, extend);
+        }
+    }
+
     fn vim_visual(&mut self, key: KeyEvent) {
+        if modified_letter(key) {
+            return;
+        }
         match key.code {
             KeyCode::Esc | KeyCode::Char('v') => self.leave_visual(),
             KeyCode::Char(command @ ('y' | 'd' | 'x' | 'p')) => self.on_selection(command),
             _ => {
                 self.vim_motion(key, true);
+                self.leave_end_row(true);
             }
         }
     }
 
     /// Vim's selection includes the character under the cursor.
     fn on_selection(&mut self, command: char) {
-        self.select_under_cursor();
+        // Pasting widens the selection to the highlight itself.
+        if command != 'p' {
+            self.select_under_cursor();
+        }
         match command {
             'y' => self.yank_selection(),
-            'p' => self.paste(),
+            'p' => self.put_characters(),
             _ => self.cut(),
         }
         self.leave_visual();
@@ -193,4 +228,10 @@ impl Editor {
         self.controls = Controls::Vim(VimMode::Normal);
         self.stay_on_character();
     }
+}
+
+// Ctrl+D or Alt+X must not run the command of the bare letter.
+fn modified_letter(key: KeyEvent) -> bool {
+    let modifiers = KeyModifiers::CONTROL | KeyModifiers::ALT;
+    matches!(key.code, KeyCode::Char(_)) && key.modifiers.intersects(modifiers)
 }

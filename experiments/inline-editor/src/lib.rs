@@ -11,6 +11,7 @@ pub mod buffer;
 pub mod cells;
 pub mod editor;
 pub mod fixture;
+pub mod hangup;
 mod history;
 mod keys;
 pub mod projection;

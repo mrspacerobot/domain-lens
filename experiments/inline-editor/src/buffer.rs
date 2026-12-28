@@ -14,12 +14,16 @@ pub struct SourceBuffer {
     /// Column that vertical movement tries to return to.
     goal: Option<usize>,
     history: History,
+    /// The newline of the file as opened, for when none is left in it.
+    opened_newline: &'static str,
 }
 
 impl SourceBuffer {
     pub fn new(text: impl Into<String>) -> Self {
+        let text = text.into();
         Self {
-            text: text.into(),
+            opened_newline: first_newline(&text).unwrap_or("\n"),
+            text,
             cursor: 0,
             anchor: None,
             goal: None,
@@ -37,10 +41,7 @@ impl SourceBuffer {
 
     /// The newline that typed and pasted text should use.
     pub fn newline(&self) -> &'static str {
-        match self.text.find('\n') {
-            Some(at) if self.text[..at].ends_with('\r') => "\r\n",
-            _ => "\n",
-        }
+        first_newline(&self.text).unwrap_or(self.opened_newline)
     }
 
     pub fn selection(&self) -> Option<Range<usize>> {
@@ -48,10 +49,15 @@ impl SourceBuffer {
         Some(anchor.min(self.cursor)..anchor.max(self.cursor))
     }
 
+    // Shift+Right then Shift+Left leaves a selection with nothing in it.
+    fn filled_selection(&self) -> Option<Range<usize>> {
+        self.selection().filter(|range| !range.is_empty())
+    }
+
     /// Selected current source. Deleted rows are not in the buffer, so a
     /// selection drawn across them cannot contain them.
     pub fn selected_text(&self) -> Option<&str> {
-        let range = self.selection().filter(|range| !range.is_empty())?;
+        let range = self.filled_selection()?;
         Some(&self.text[range])
     }
 
@@ -120,13 +126,13 @@ impl SourceBuffer {
 
     pub fn delete_backward(&mut self) {
         let before = text::previous(&self.text, self.cursor);
-        let range = self.selection().unwrap_or(before..self.cursor);
+        let range = self.filled_selection().unwrap_or(before..self.cursor);
         self.replace(range, "");
     }
 
     pub fn delete_forward(&mut self) {
         let after = text::next(&self.text, self.cursor);
-        let range = self.selection().unwrap_or(self.cursor..after);
+        let range = self.filled_selection().unwrap_or(self.cursor..after);
         self.replace(range, "");
     }
 
@@ -154,6 +160,15 @@ impl SourceBuffer {
             (self.cursor, self.anchor, self.goal) = (cursor, None, None);
         }
     }
+}
+
+fn first_newline(text: &str) -> Option<&'static str> {
+    let at = text.find('\n')?;
+    Some(if text[..at].ends_with('\r') {
+        "\r\n"
+    } else {
+        "\n"
+    })
 }
 
 fn first_line(text: &str) -> &str {
