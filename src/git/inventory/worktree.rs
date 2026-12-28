@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::io::ErrorKind;
 
-use super::content::{self, Content};
+use super::content;
 use super::disk::{Kind, absolute, probe};
 use super::draft::{IndexReading, Reading, unreadable};
 use super::error::InventoryError;
@@ -12,7 +12,7 @@ use super::listing::Listing;
 use super::records::Stored;
 use super::staging;
 use crate::git::{Git, GitOutput};
-use crate::model::review::FileMode;
+use crate::model::review::{ContentKind, FileMode};
 
 /// Appended to a submodule's commit when its own files have changes, as Git
 /// does in its comparisons.
@@ -21,7 +21,7 @@ const DIRTY_SUFFIX: &str = "-dirty";
 /// A file or symlink that Git still has to identify.
 struct Unrecorded {
     path: Vec<u8>,
-    content: Content,
+    content: ContentKind,
 }
 
 struct Scan<'a> {
@@ -135,7 +135,7 @@ impl Scan<'_> {
 
     /// Takes the index entry where Git says the file matches it, and otherwise
     /// queues the file.
-    fn identify(&mut self, path: Vec<u8>, content: Content) {
+    fn identify(&mut self, path: Vec<u8>, content: ContentKind) {
         match self.trusted(&path) {
             Some(indexed) => {
                 let reading = Reading::Disk(indexed.clone(), content);
@@ -204,7 +204,10 @@ impl Scan<'_> {
             }
         }
         let mode = FileMode::Submodule;
-        Ok(Reading::Disk(Stored { oid, mode }, Content::Text))
+        Ok(Reading::Disk(
+            Stored { oid, mode },
+            ContentKind::NotExamined,
+        ))
     }
 
     fn record_files(&mut self) -> Result<(), InventoryError> {

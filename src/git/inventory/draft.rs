@@ -2,17 +2,17 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use super::content::Content;
 use super::listing::{Listing, Paths, RenameSets, Renames};
 use super::records::Stored;
 use crate::model::NonBlankText;
+use crate::model::review::ContentKind;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) enum Reading {
     /// Stored in Git. Its content has not been examined yet.
     Blob(Stored),
     /// Read from the working tree.
-    Disk(Stored, Content),
+    Disk(Stored, ContentKind),
     Unreadable(NonBlankText),
 }
 

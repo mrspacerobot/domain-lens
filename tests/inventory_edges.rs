@@ -177,7 +177,7 @@ fn content_over_the_limit_is_listed_without_being_examined() {
         assert!(entry.labels().contains(&Label::TooLarge));
         assert!(!entry.labels().contains(&Label::Binary));
         let file = entry.state().worktree().file().unwrap();
-        assert_eq!(file.content, ContentKind::Binary);
+        assert_eq!(file.content, ContentKind::NotExamined);
     }
 }
 

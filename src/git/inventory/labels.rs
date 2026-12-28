@@ -82,16 +82,25 @@ impl Entry {
                 .filter_map(Stage::file)
                 .any(|f| f.content == kind)
         };
-        // A large file is stored as binary without having been examined.
-        let binary = has(ContentKind::Binary) && !self.is_too_large();
         vec![
-            (Label::Binary, binary),
+            (Label::Binary, has(ContentKind::Binary)),
             (
                 Label::UnsupportedEncoding,
                 has(ContentKind::UnsupportedEncoding),
             ),
             (Label::TooLarge, self.is_too_large()),
         ]
+    }
+
+    /// Whether some version of a file was over [`super::CONTENT_LIMIT`], so
+    /// that its content was not examined.
+    pub fn is_too_large(&self) -> bool {
+        every_stage(self.state())
+            .iter()
+            .filter_map(Stage::file)
+            .any(|file| {
+                file.content == ContentKind::NotExamined && file.mode != FileMode::Submodule
+            })
     }
 
     /// Where the file stands and which steps hold a difference.

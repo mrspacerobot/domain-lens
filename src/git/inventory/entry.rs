@@ -2,7 +2,7 @@
 
 use std::collections::BTreeSet;
 
-use super::content::{self, Classified, Content};
+use super::content::{self, Classified};
 use super::draft::{At, Draft, IndexReading, Reading};
 use super::error::InventoryError;
 use super::records::Stored;
@@ -17,18 +17,11 @@ use crate::model::review::{
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Entry {
     state: FileState,
-    too_large: bool,
 }
 
 impl Entry {
     pub fn state(&self) -> &FileState {
         &self.state
-    }
-
-    /// Whether some version is over [`super::CONTENT_LIMIT`], so it counts as
-    /// binary without having been examined.
-    pub fn is_too_large(&self) -> bool {
-        self.too_large
     }
 }
 
@@ -40,7 +33,7 @@ pub(super) fn complete(git: &Git, drafts: Vec<Draft>) -> Result<Vec<Entry>, Inve
     let classified = content::of_blobs(git, &blobs)?;
     let entries = drafts
         .into_iter()
-        .map(|draft| Builder::new(&classified).entry(draft));
+        .map(|draft| Builder(&classified).entry(draft));
     entries.filter_map(Result::transpose).collect()
 }
 
@@ -57,37 +50,27 @@ fn blob_ids(draft: &Draft) -> impl Iterator<Item = String> {
     })
 }
 
-struct Builder<'a> {
-    classified: &'a Classified,
-    too_large: bool,
-}
+/// Builds the states from a draft and what is known about its blobs.
+struct Builder<'a>(&'a Classified);
 
-impl<'a> Builder<'a> {
-    fn new(classified: &'a Classified) -> Self {
-        Self {
-            classified,
-            too_large: false,
-        }
-    }
-
-    fn entry(mut self, draft: Draft) -> Result<Option<Entry>, InventoryError> {
+impl Builder<'_> {
+    fn entry(&self, draft: Draft) -> Result<Option<Entry>, InventoryError> {
         let base = self.stage(draft.base)?;
         let head = self.stage(draft.head)?;
         let index = self.index(draft.index)?;
         let worktree = self.stage(draft.worktree)?;
-        let too_large = self.too_large;
         let state = FileState::new(base, head, index, worktree).ok();
-        Ok(state.map(|state| Entry { state, too_large }))
+        Ok(state.map(|state| Entry { state }))
     }
 
-    fn stage(&mut self, at: Option<At<Reading>>) -> Result<Stage, InventoryError> {
+    fn stage(&self, at: Option<At<Reading>>) -> Result<Stage, InventoryError> {
         match at {
             Some(At { path, reading }) => self.version(inventory_path(&path)?, reading),
             None => Ok(Stage::Absent {}),
         }
     }
 
-    fn index(&mut self, at: Option<At<IndexReading>>) -> Result<IndexState, InventoryError> {
+    fn index(&self, at: Option<At<IndexReading>>) -> Result<IndexState, InventoryError> {
         let Some(At { path, reading }) = at else {
             return Ok(IndexState::Absent {});
         };
@@ -103,7 +86,7 @@ impl<'a> Builder<'a> {
     }
 
     fn conflict(
-        &mut self,
+        &self,
         path: &InventoryPath,
         sides: [Option<Reading>; 3],
     ) -> Result<IndexState, InventoryError> {
@@ -116,7 +99,7 @@ impl<'a> Builder<'a> {
         Ok(IndexState::Conflicted(conflict))
     }
 
-    fn version(&mut self, path: InventoryPath, reading: Reading) -> Result<Stage, InventoryError> {
+    fn version(&self, path: InventoryPath, reading: Reading) -> Result<Stage, InventoryError> {
         let (stored, content) = match reading {
             Reading::Disk(stored, content) => (stored, Ok(content)),
             Reading::Blob(stored) => {
@@ -133,28 +116,16 @@ impl<'a> Builder<'a> {
             path,
             content_id: ContentId::new(stored.oid).expect("Git's object IDs are not blank"),
             mode: stored.mode,
-            content: self.kind(content),
+            content,
         };
         Ok(Stage::Present { file })
     }
 
-    fn stored_content(&self, stored: &Stored) -> Result<Content, NonBlankText> {
-        match self.classified.get(&stored.oid) {
+    fn stored_content(&self, stored: &Stored) -> Result<ContentKind, NonBlankText> {
+        match self.0.get(&stored.oid) {
             Some(content) => content.clone(),
-            // Submodule commits are not blobs; Git shows them as a line of text.
-            None => Ok(Content::Text),
-        }
-    }
-
-    fn kind(&mut self, content: Content) -> ContentKind {
-        match content {
-            Content::Text => ContentKind::Text,
-            Content::Binary => ContentKind::Binary,
-            Content::UnsupportedEncoding => ContentKind::UnsupportedEncoding,
-            Content::TooLarge => {
-                self.too_large = true;
-                ContentKind::Binary
-            }
+            // Only submodule commits are not classified.
+            None => Ok(ContentKind::NotExamined),
         }
     }
 }

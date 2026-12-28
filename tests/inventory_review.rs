@@ -375,6 +375,34 @@ fn snapshot(dir: &Path) -> Vec<(PathBuf, Vec<u8>)> {
 }
 
 #[test]
+fn unexamined_content_is_not_claimed_to_be_text_or_binary() {
+    let repo = Repo::new(&[("a.txt", "a\n")]);
+    nested(&repo, "module");
+    repo.write("large.txt", "x".repeat(9 * 1024 * 1024).as_bytes());
+
+    let inventory = repo.list();
+
+    for name in ["large.txt", "module"] {
+        let state = entry_of(&inventory, name).state();
+        let json = serde_json::to_string(state).unwrap();
+        assert!(
+            json.contains("\"content\":\"not_examined\""),
+            "{name}: {json}"
+        );
+    }
+    assert!(
+        entry_of(&inventory, "large.txt")
+            .labels()
+            .contains(&Label::TooLarge)
+    );
+    assert!(
+        !entry_of(&inventory, "module")
+            .labels()
+            .contains(&Label::TooLarge)
+    );
+}
+
+#[test]
 fn a_directory_with_a_broken_git_directory_is_not_read_as_the_outer_one() {
     let repo = Repo::new(&[("a.txt", "a\n")]);
     let dir = nested(&repo, "module");

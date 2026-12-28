@@ -65,6 +65,8 @@ pub enum ContentKind {
     Text,
     Binary,
     UnsupportedEncoding,
+    /// Nothing is claimed: a submodule, or content too large to look at.
+    NotExamined,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, serde::Deserialize, serde::Serialize)]

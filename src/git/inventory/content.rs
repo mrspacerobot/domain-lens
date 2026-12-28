@@ -10,38 +10,30 @@ use super::error::InventoryError;
 use super::records::object_id;
 use crate::git::Git;
 use crate::model::NonBlankText;
+use crate::model::review::ContentKind;
 
-/// Larger content is not examined. It is listed as too large and counts as
-/// binary.
+/// Larger content is not examined.
 pub const CONTENT_LIMIT: usize = 8 * 1024 * 1024;
 /// How far Git looks for a NUL byte before calling content binary.
 const BINARY_PROBE: usize = 8000;
 /// How much blob content is held in memory at once, unless one blob is larger.
 const BLOB_BATCH_BYTES: usize = 4 * CONTENT_LIMIT;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Content {
-    Text,
-    Binary,
-    UnsupportedEncoding,
-    TooLarge,
-}
+pub(super) type Classified = BTreeMap<String, Result<ContentKind, NonBlankText>>;
 
-pub(super) type Classified = BTreeMap<String, Result<Content, NonBlankText>>;
-
-pub(super) fn of_bytes(bytes: &[u8]) -> Content {
+pub(super) fn of_bytes(bytes: &[u8]) -> ContentKind {
     if bytes.len() > CONTENT_LIMIT {
-        Content::TooLarge
+        ContentKind::NotExamined
     } else if bytes[..bytes.len().min(BINARY_PROBE)].contains(&0) {
-        Content::Binary
+        ContentKind::Binary
     } else if std::str::from_utf8(bytes).is_err() {
-        Content::UnsupportedEncoding
+        ContentKind::UnsupportedEncoding
     } else {
-        Content::Text
+        ContentKind::Text
     }
 }
 
-pub(super) fn of_file(path: &Path) -> std::io::Result<Content> {
+pub(super) fn of_file(path: &Path) -> std::io::Result<ContentKind> {
     let mut bytes = Vec::new();
     let one_too_many = CONTENT_LIMIT as u64 + 1;
     File::open(path)?
@@ -61,7 +53,7 @@ pub(super) fn of_blobs(git: &Git, ids: &[String]) -> Result<Classified, Inventor
                 classified.insert(id.clone(), Err(reason));
             }
             Ok(size) if size > CONTENT_LIMIT => {
-                classified.insert(id.clone(), Ok(Content::TooLarge));
+                classified.insert(id.clone(), Ok(ContentKind::NotExamined));
             }
             Ok(size) => {
                 batch.push(id.as_str());
@@ -180,16 +172,19 @@ mod tests {
     fn content_is_classified() {
         let late_nul = [vec![b'a'; BINARY_PROBE], vec![0]].concat();
         let cases = [
-            (&b""[..], Content::Text),
-            (b"text\r\n", Content::Text),
-            (b"a\0b", Content::Binary),
-            (b"caf\xe9", Content::UnsupportedEncoding),
-            (&late_nul, Content::Text),
+            (&b""[..], ContentKind::Text),
+            (b"text\r\n", ContentKind::Text),
+            (b"a\0b", ContentKind::Binary),
+            (b"caf\xe9", ContentKind::UnsupportedEncoding),
+            (&late_nul, ContentKind::Text),
         ];
         for (bytes, expected) in cases {
             assert_eq!(of_bytes(bytes), expected);
         }
-        assert_eq!(of_bytes(&vec![b'a'; CONTENT_LIMIT + 1]), Content::TooLarge);
+        assert_eq!(
+            of_bytes(&vec![b'a'; CONTENT_LIMIT + 1]),
+            ContentKind::NotExamined
+        );
     }
 
     #[test]

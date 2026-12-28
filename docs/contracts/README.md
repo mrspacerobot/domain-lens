@@ -84,9 +84,9 @@ One `FileState` keeps four representations: `base`, `head`, `index`, `worktree`.
 
 - `base`, `head`, `worktree`: `{"state":"absent"}`, `{"state":"present","file":…}` or `{"state":"unreadable","path":…,"reason":…}`.
 - `index`: the same three, or `{"state":"conflicted","ancestor","ours","theirs"}`, each of which is one of the three above. At least one side of a conflict exists.
-- A `file` is `{ "path", "content_id", "mode", "content" }`. `mode` is `regular`, `executable`, `symlink` or `submodule`; `content` is `text`, `binary` or `unsupported_encoding`. A producer must use one ID scheme for all four.
+- A `file` is `{ "path", "content_id", "mode", "content" }`. `mode` is `regular`, `executable`, `symlink` or `submodule`; `content` is `text`, `binary`, `unsupported_encoding` or `not_examined`. The last claims nothing: it is used for a submodule, which has no content of its own, and for content too large to look at. A producer must use one ID scheme for all four.
 - `content_id` identifies content **as Git stores it**. For a `base`, `head` or `index` file it is the object ID. For a `worktree` file it is the ID of the bytes Git would store, after line ending conversion and configured clean filters, so equal IDs do not mean equal bytes on disk. `content` describes the bytes that were read: on disk for `worktree`, the stored object otherwise. A submodule or nested repository has its checked-out commit, followed by `-dirty` when its own files have changes.
-- The inventory treats content over 8 MiB as `binary` without examining it, and says so in its own output.
+- The inventory does not examine content over 8 MiB.
 - An unreadable file exists but its content could not be read. It has no `content_id`, mode or content kind, and a non-blank reason. Nothing can be concluded about whether it changed.
 - The file exists in at least one representation.
 
