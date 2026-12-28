@@ -263,3 +263,60 @@ fn errors_escape_them_too() {
         assert_escaped(&failure(&fixture.run(arguments)));
     }
 }
+
+#[test]
+fn a_branch_without_changes_says_so() {
+    let fixture = Fixture::new();
+    git(&fixture.repo, &["rm", "--quiet", "f.txt"]);
+    git(&fixture.repo, &["commit", "--quiet", "--message", "undo"]);
+
+    let output = stdout(&fixture.run(&["--target", "main"]));
+
+    let expected = "Changes:    none; HEAD, the index and the working tree match the base\n";
+    assert!(output.ends_with(expected), "{output}");
+}
+
+#[test]
+fn one_change_is_listed_below_the_review() {
+    let fixture = Fixture::new();
+
+    let output = stdout(&fixture.run(&["--target", "main"]));
+
+    let expected = "Changes:    1 file\n  f.txt  [added, committed]\n";
+    assert!(output.ends_with(expected), "{output}");
+}
+
+#[test]
+fn each_change_has_a_line_with_its_labels_and_explanation() {
+    let fixture = Fixture::new();
+    git(&fixture.repo, &["mv", "f.txt", "g.txt"]);
+    fs::write(fixture.repo.join("a.txt"), "edited").unwrap();
+    git(&fixture.repo, &["add", "a.txt"]);
+    fs::write(fixture.repo.join("a.txt"), "a").unwrap();
+    fs::write(fixture.repo.join("new\u{1b}[31m\nfile"), "n").unwrap();
+
+    let output = stdout(&fixture.run(&["--target", "main"]));
+
+    // `f.txt` is new on the branch, so its new name is an addition to the base.
+    let expected = "Changes:    4 files\n  \
+        a.txt  [staged, unstaged]\n      \
+        No net change: the working tree matches the base, but the index does not.\n  \
+        f.txt  [committed, staged]\n      \
+        No net change: the working tree matches the base, but HEAD does not.\n  \
+        g.txt  [added, staged]\n  \
+        new\\u{1b}[31m\\nfile  [added, untracked]\n";
+    assert!(output.ends_with(expected), "{output}");
+}
+
+#[test]
+fn a_renamed_file_shows_both_names() {
+    let fixture = Fixture::new();
+    git(&fixture.repo, &["mv", "a.txt", "b.txt"]);
+
+    let output = stdout(&fixture.run(&["--target", "main"]));
+
+    assert!(
+        output.contains("  a.txt -> b.txt  [renamed, staged]\n"),
+        "{output}"
+    );
+}

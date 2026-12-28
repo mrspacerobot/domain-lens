@@ -70,7 +70,7 @@ pub fn printable_lines(text: &str) -> String {
 
 /// Keeps a path, ref or message from controlling the terminal or from looking
 /// like different text.
-fn printable(text: &str) -> String {
+pub(super) fn printable(text: &str) -> String {
     text.chars()
         .map(|c| match c.is_control() || is_unseen(c) {
             true => c.escape_default().to_string(),
