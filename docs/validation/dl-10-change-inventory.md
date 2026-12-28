@@ -2,7 +2,7 @@
 
 Issue: [#10](https://github.com/mrspacerobot/domain-lens/issues/10). Updated: 2026-12-28. Criteria are as `gh issue view 10` read on that date.
 
-Starting revision: `ab3bf1b` (the finished DL-09 branch), clean tree, branch `issue-10-change-inventory`. Tested revision: `5bf15e9`. This document was added afterwards and contains no code.
+Starting revision: `ab3bf1b` (the finished DL-09 branch), clean tree, branch `issue-10-change-inventory`. Tested revision: `581b598`. This document was updated afterwards and contains no code.
 
 ## Acceptance evidence
 
@@ -17,7 +17,7 @@ While the implementation was built, the manifest was corrected in these places, 
 
 | Criterion | Evidence |
 |---|---|
-| Union of all comparison and status sources | `every_change_in_the_matrix_is_listed_and_nothing_else`: committed, staged, unstaged, combined, untracked, deleted, renamed, conflicted and undone changes. The base and `HEAD` trees and the index are listed in full and compared by object ID; the working tree is compared through `diff-files`, the untracked listing and, for flagged files, directly. No three-dot comparison |
+| Union of all comparison and status sources | `every_change_in_the_matrix_is_listed_and_nothing_else`: committed, staged, unstaged, combined, untracked, deleted, renamed, conflicted and undone changes. The base and `HEAD` trees and the index are listed in full and compared by object ID; the working tree is compared through `diff-files`, the untracked listing and, for flagged files and submodules, directly. No three-dot comparison |
 | Renames, deletions, binaries, conflicts, staged and working tree discrepancies labelled | The same test. Also `both_names_of_a_rename_are_findable`, `a_move_added_with_intent_is_a_rename`, `tests/cli.rs`: `a_renamed_file_shows_both_names` |
 | Changes undone in the working tree stay, with an explanation | Manifest rows marked `no-net` (`cancel-staged.txt`, `cancel-commit-worktree.txt`, `cancel-commit-index.txt`, `added-then-removed.txt`, `recreated.txt`, `uncached.txt`, `mode-staged-undone.sh`); `tests/cli.rs`: `each_change_has_a_line_with_its_labels_and_explanation` shows both wordings |
 | NUL-delimited records, spaces, Unicode, newlines, case, non-UTF-8 | Unit tests in `records.rs` (none, one and many records; cut off and malformed input). Manifest rows with spaces, tabs, newlines, quotes, backslashes, leading `-` and `:`, Unicode, `Case.txt` beside `case.txt`, and a name that is not UTF-8 |
@@ -26,11 +26,41 @@ The matrix is also compared with `diff.renames=false`, `diff.renameLimit=1`, `di
 
 `tests/inventory_edges.rs` covers: no changes; unreadable files and directories; a file that vanishes during listing; clean filters, both working and failing; `core.autocrlf`; CRLF content stored as such; `core.fileMode=false`; content over the limit; a missing blob; rename detection that fails; a directory replaced by a symlink; a sparse checkout with a sparse index; submodules never checked out and with untracked files; a nested repository without a commit; a SHA-256 repository; and that listing leaves the index byte for byte unchanged.
 
+## Review fixes
+
+A review of `7413afd` found eleven problems. All are fixed. Each test below is in `tests/inventory_review.rs` unless another file is named, and failed on the code before its fix, except those marked as guards, which passed before as well, and two added with their fix.
+
+Three of them had one cause: `git hash-object` does not convert like `git add`, because it does not read the index. It was replaced, together with the workaround that matched raw bytes against stored versions. Working files are now added with `update-index --add --info-only` to a temporary index in a private directory outside the repository, and their IDs and modes are read back from it. The index is not copied but built with `--index-info`, holding only the entries of the paths being identified and of every `.gitattributes`. A copy would carry assume-unchanged and skip-worktree flags, a split or sparse layout, and stat data whose racy-timestamp check depends on the file's own modification time.
+
+| # | Finding | Fix | Evidence |
+|---|---|---|---|
+| 1 | An untracked directory with its own `.git` was asked for its status, which runs filters from its configuration, without Git's ownership check (`f3e879b`) | Only `HEAD` is read unless the index registers a submodule there. Git finds the repository itself. Worktree comparisons use `--ignore-submodules=all`, so Git does not enter submodules on its own | `an_unregistered_nested_repository_runs_none_of_its_programs` (a planted filter leaves no trace), `a_submodule_owned_by_someone_else_is_not_entered`, `a_directory_with_a_broken_git_directory_is_not_read_as_the_outer_one` (added with the fix) |
+| 2 | An untouched CRLF file under `autocrlf` read as unstaged, not committed (`723665a`) | The temporary index | `an_untouched_crlf_file_is_not_reported_as_unstaged` |
+| 3 | A staged copy took over an earlier rename (`3e56da2`) | A later representation takes another name only when the earlier one is gone from it | `a_staged_copy_does_not_take_over_an_earlier_rename`; `a_second_rename_is_followed` (guard) |
+| 4 | An unreadable index entry was reported as `HEAD` differing from the base (`4142e41`) | Unknown, with its own line in the output | `an_unreadable_index_entry_says_nothing_about_head`, `a_change_only_in_head_is_still_reported_as_such` (guard), `tests/cli.rs`: `a_comparison_that_cannot_be_made_is_reported_as_unknown` (added with the fix) |
+| 5 | A conflicted submodule never checked out showed as deleted (`f3e879b`) | A registered submodule includes the sides of a conflict | `a_conflicted_submodule_that_was_never_checked_out_is_not_deleted` |
+| 6 | A submodule that cannot be entered disappeared (`f3e879b`) | Only a missing `.git` makes an ordinary directory | `a_submodule_that_cannot_be_entered_stays_listed` |
+| 7 | A process filter or `working-tree-encoding` could fail with status 0 (`723665a`) | Every `clean` and `process` filter is made required for these calls, and an `error:` or `fatal:` line counts as failure | `a_process_filter_that_cannot_start_makes_the_file_unreadable`, `a_process_filter_that_refuses_a_file_makes_it_unreadable` (silent unless required), `a_failing_encoding_makes_the_file_unreadable` |
+| 8 | Filters were skipped when `.gitattributes` was only in the index (`723665a`) | The temporary index | `attributes_missing_on_disk_are_read_from_the_index` |
+| 9 | One damaged object failed the whole inventory (`4142e41`) | A failed batch is read one object at a time | `a_damaged_object_only_makes_its_own_file_unreadable` |
+| 10 | Piping the output into `head` panicked (`b7de755`) | A closed pipe ends quietly; other write errors are reported | `tests/cli.rs`: `a_closed_pipe_ends_the_command_quietly`, `output_that_cannot_be_written_is_reported` |
+| 11 | Unexamined content was recorded as `binary` or `text` (`bff7c26`) | New content kind `not_examined`; the over-limit label is derived from the state | `unexamined_content_is_not_claimed_to_be_text_or_binary`, `tests/review_contract.rs`: `content_that_was_not_examined_is_representable` |
+
+`listing_leaves_the_index_and_objects_alone` (guard) compares every file under `.git`, with a split index, an assume-unchanged file and a name containing a newline.
+
+### Randomized histories
+
+`tests/inventory_random.rs` runs 250 histories of 14 operations on four files with a fixed seed, in about 3 seconds: writes, deletions, staging, commits, `git mv`, plain moves, restores from the index and the base, unstaging, `rm --cached` and stale timestamps. A model of four maps, updated by each operation and never by comparing, gives the versions every representation must show. Each differing path's versions must appear exactly once and nothing else, and an entry is "no net change" exactly when its working file equals its base.
+
+It found no fault in the inventory. Two failures in longer runs were the test's own: it reset timestamps to one fixed value, and an edit of the same size with the same timestamp is invisible to Git. With that fixed, it passed 4,000 histories for each of six other seeds (6 to 30 operations) before the operation weights were changed, and 8,000 histories of 20 operations after.
+
+To see that it can fail, faults were planted one at a time. It caught membership ignoring differences, renames kept while the old path exists, untracked files dropped, the index trusted for modified files and a wrong net change; the last was only caught after staging, committing and restoring were weighted more heavily. It does not check how versions are grouped into renamed entries (a planted fault there passed), and it has no conflicts, submodules, modes, symlinks, intent-to-add or settings.
+
 ## Commands and results
 
 Linux (CachyOS, kernel 7.4.0-6), `rustc` and `cargo` 1.100.1, Git 2.98.0, run as an ordinary user.
 
-Each commit was exported with `git archive` and checked on its own, with its own target directory: `4ff9505`, `14d8654`, `9227203`, `3814d62`, `4460b98` and `5bf15e9` (146, 148, 176, 180, 182 and 183 tests).
+Each commit was exported with `git archive` and checked on its own. Before the review: `4ff9505`, `14d8654`, `9227203`, `3814d62`, `4460b98` and `5bf15e9` (146, 148, 176, 180, 182 and 183 tests). After it: `723665a`, `f3e879b`, `3e56da2`, `4142e41`, `bff7c26`, `b7de755`, `ef1a2b6` and `581b598` (188, 193, 195, 199, 201, 203, 204 and 204 tests).
 
 | Command | Result on each commit |
 |---|---|
@@ -39,34 +69,42 @@ Each commit was exported with `git archive` and checked on its own, with its own
 | `cargo test --locked` | Exit 0; the one ignored test is the child that `fixture_isolation` starts itself |
 | `cargo clippy --locked --all-targets -- -D warnings` | Exit 0 |
 | `cargo run --locked -- --help` | Exit 0 |
-| `git diff --check ab3bf1b 5bf15e9` | Exit 0 |
+| `git diff --check ab3bf1b 581b598` | Exit 0 |
 
-The built binary was also run by hand at `3814d62` on a disposable repository with committed, staged, undone, renamed, deleted, conflicted, untracked, non-UTF-8 and mode changes. The nine listed files and their labels matched what had been done, and `.git/index` had the same SHA-256 before and after.
+The built binary was also run by hand at `ef1a2b6` on a disposable repository with committed, staged, undone, renamed, copied, deleted and untracked files, a nested repository and a file over the limit. The nine listed files and labels matched what had been done, every file under `.git` was unchanged, piping into `head` exited 0, writing to `/dev/full` exited 1 with a message, and no temporary directory was left.
 
 ## Decisions
 
 - **Membership** comes from Git's object IDs and modes. A path is listed when any two of the four representations differ, when it is conflicted, or when one of them cannot be read.
-- **Clean filters run**, so that Git LFS and line ending setups do not show every file as changed. The commands come from the user's or repository's local configuration, which a clone does not bring along. A filter that fails, required or not, makes the file unreadable with Git's message. External diff and textconv helpers stay off.
-- **`content_id`** of a working file is the ID of what Git would store. `docs/contracts/README.md` and the doc comment on `ContentId` were corrected.
-- **CRLF:** `hash-object` does not look at the index, so it would convert endings that `git add` keeps. A working file whose raw bytes match a stored version of that path gets that ID. Consequence: a pending renormalization (a new `text` attribute on an unchanged file) is not listed, though `git status` may show it.
-- **Renames:** `-M50% -l7000`, no copy detection. Pairs come from comparing the base with `HEAD`, the index and the working tree. A pair is dropped while something exists at the old path, so a file renamed away and written again is one changed file and one added file. A failed or skipped detection is reported as a warning; both paths are listed either way.
+- **Clean filters run**, so that Git LFS and line ending setups do not show every file as changed. A filter that fails, required or not, makes the file unreadable with Git's message. External diff and textconv helpers stay off.
+- **Whose configuration runs programs:** the user's, the reviewed repository's and its registered submodules'. This corrects the earlier claim that a filter command cannot arrive with a copy of a repository. A clone does not bring configuration, but a directory copied or unpacked with its `.git` does. A nested repository that is not a registered submodule is therefore never asked anything that runs a filter. The reviewed repository and its submodules are treated as `git status` treats them: whoever opens a copied one runs its filters, and only Git's ownership check stands in the way.
+- **`content_id`** of a working file is the ID of what `git add` would store. `docs/contracts/README.md` and the doc comment on `ContentId` say so.
+- **CRLF:** a path keeps CRLF only while the index has it, as with `git add`. So a file committed with CRLF and then removed from the index under `autocrlf` reads as modified: adding it again would convert it.
+- **Renormalization:** a file Git reads again is shown as `git add` would store it, so a new `text` attribute appears for files with changed timestamps and not for the rest, as in `git status`.
+- **Renames:** `-M50% -l7000`, no copy detection. Pairs come from comparing the base with `HEAD`, the index and the working tree. `HEAD`'s is preferred, and a later one replaces it only where the earlier name is gone. A pair is dropped while something exists at the old path. A failed or skipped detection is reported as a warning; both paths are listed either way.
 - **A rename of a file that is new on the branch** is not labelled: compared with the base it is an addition, and the old name is listed as committed and staged with no net change.
 - **A plain `mv`** without `git add` is a deletion and an untracked file.
 - **Intent-to-add** entries read as untracked: the index holds nothing of them.
 - **Working tree reads** use `diff-files`, not `diff`: the porcelain command rewrites the index to refresh timestamps even with optional locks off.
-- **Submodules** are always inspected, since Git's own check follows the submodule's `status.showUntrackedFiles`. A changed one has the ID `<commit>-dirty`, so two different dirty states share an ID. An untracked nested repository is listed as a submodule.
-- **Large content:** over 8 MiB is not examined. The contract's content kind is `binary`, and the output says `over 8 MiB, content not checked` instead. At most 8 MiB of a working file is read for this; Git streams what it hashes. Stored blobs are read in batches of about 32 MiB.
-- **Labels** are derived from `FileState` and are not stored. Only the over-limit mark is kept beside it.
+- **Submodules** registered in the index are always inspected, since the working tree comparisons leave them out. A changed one has the ID `<commit>-dirty`, so two different dirty states share an ID. An unregistered nested repository is listed with its `HEAD` only, so local changes inside it are not reported.
+- **Large content:** over 8 MiB is not examined and has the content kind `not_examined`, as a submodule does. At most 8 MiB of a working file is read for this; Git streams what it identifies. Stored blobs are read in batches of about 32 MiB.
+- **Labels** are derived from `FileState` and are not stored.
 
 ## Not checked or not handled
 
 - Windows and macOS: not built or run. Rust 1.85 and Git older than 2.98: not run.
-- Timing and memory on a large repository: not measured. Both trees and the index are listed in full. When `diff-files` cannot answer (a failing required filter or an unreachable file), every tracked file is read.
+- Timing and memory on a large repository: not measured. Both trees and the index are listed in full. When `diff-files` cannot answer (a failing required filter or an unreachable file), every tracked file is read. A temporary index is written on every run with a modified or untracked file, and a failing file is found by splitting the batch, at one `update-index` per step.
 - Files changing while the inventory runs can give a mixture of states. Only a vanishing file is tested; consistent snapshots are DL-15.
-- Git LFS itself and `filter.<name>.process` filters: not run. The filter tests use a `clean` command.
+- Git LFS itself: not run. The filter tests use `clean` commands and a process filter written for the test.
 - A real partial clone: not run; a missing blob was simulated. Git's network access stays blocked.
 - The rename limit warning: Git's message was checked by hand with `-l1`, but no test exceeds 7000.
 - Git decides from timestamps and sizes which tracked files to read, so `core.checkStat`, `core.trustctime` or a restored timestamp can hide an edit, as in `git status`.
 - With `core.ignoreCase=true` set on a case-sensitive filesystem, Git does not list an untracked file that differs from a tracked one only in case.
 - `core.symlinks=false`: handled, not tested.
 - A filter that is not required and fails for a file whose timestamps are unchanged is not noticed, since that file is not read again.
+- A filter that only smudges, set up as a long-running process, would make files unreadable, since it is made required. Not tested.
+- A filter that prints a line starting `error:` or `fatal:` while succeeding is read as failed.
+- Inside a registered submodule, its filters are not made required, and Git enters that submodule's own submodules without the ownership check.
+- Filters inherit `GIT_INDEX_FILE` naming the temporary index, which holds only part of the real one.
+- The temporary directory is not checked to be outside the worktree; `TMPDIR` pointing into it is not handled.
+- A process that is killed leaves its temporary directory behind, readable only by its owner.

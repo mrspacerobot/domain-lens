@@ -65,7 +65,8 @@ Changes:    4 files
 A file is listed when the base, `HEAD`, the index or the working tree differ, so a change that was undone later still appears, with a note. Untracked files are included unless they are ignored. The labels are independent: `added`, `deleted`, `modified`, `renamed`, `executable bit changed` and `file type changed` compare the working tree with the base (`renamed` also covers a rename that only `HEAD` or the index has); `committed`, `staged` and `unstaged` say which step holds a difference.
 
 - A file moved with `mv` and not added shows as a deletion and an untracked file. A file that is new on the branch and then renamed shows as an addition under its new name.
-- Git's own conversions apply to working files, including configured clean filters such as Git LFS's, so those programs run. A file whose filter fails is listed as unreadable. External diff and textconv helpers never run.
+- Working files are identified as `git add` would store them, using a temporary index outside the repository. So configured clean filters such as Git LFS's run, as they do in `git status`, and a file whose filter or encoding fails is listed as unreadable. External diff and textconv helpers never run.
+- Those programs come from the configuration of the reviewed repository, its registered submodules and your own. A directory that only happens to contain a repository, such as an unpacked archive, is listed with the commit it has checked out, and nothing it configures is run. A copy of the reviewed repository itself that came with its `.git` directory brings its configuration with it, so review only one you would run `git status` in.
 - Content over 8 MiB is listed but not examined.
 - Git decides which tracked files to read again from their timestamps and sizes.
 
