@@ -5,7 +5,10 @@ use crate::model::NonBlankText;
 use crate::model::text::{is_present, validated_text};
 
 validated_text!(
-    /// Identifies content bytes, such as a Git blob ID. Equal IDs mean equal bytes.
+    /// Identifies content as Git stores it, such as a blob ID. A working file
+    /// has the ID of the bytes `git add` would store, after line ending
+    /// conversion and clean filters, so equal IDs do not mean equal bytes on
+    /// disk.
     ContentId,
     is_present,
     "a non-blank content ID"
