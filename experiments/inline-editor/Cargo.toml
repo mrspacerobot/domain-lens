@@ -19,6 +19,11 @@ unicode-width = "0.2.3"
 
 [dev-dependencies]
 unicode-width = "0.2.3"
+# Only for tests/*_findings.rs, which record what other crates do.
+# ratatui-code-editor always links `arboard`, so its tests never call a
+# clipboard method or action.
+ratatui-code-editor = { version = "=0.0.6", default-features = false, features = ["crossterm"] }
+ratatui-textarea = { version = "=0.9.5", default-features = false, features = ["crossterm"] }
 # Only for tests/edtui_findings.rs. Default features are off so that no test can
 # reach the system clipboard (the `arboard` feature).
 edtui = { version = "0.11.11", default-features = false, features = ["mouse-support"] }
