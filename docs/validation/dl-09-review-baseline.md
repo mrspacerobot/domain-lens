@@ -2,7 +2,7 @@
 
 Issue: [#9](https://github.com/mrspacerobot/domain-lens/issues/9). Updated: 2026-12-28. Criteria are as `gh issue view 9` read on that date.
 
-Starting revision: `ab325fd`, clean tree, branch `issue-9-review-baseline`. Tested revision: `8a508c5`. This document was added afterwards and contains no code.
+Starting revision: `ab325fd`, clean tree, branch `issue-9-review-baseline`. The reviewed contracts were merged in at `bfe78d1`, and the review fixes below follow it. Tested revision: `c2011c4`. This document was updated afterwards and contains no code.
 
 ## Acceptance evidence
 
@@ -16,27 +16,47 @@ Starting revision: `ab325fd`, clean tree, branch `issue-9-review-baseline`. Test
 
 Every Git test uses a disposable repository under the system temp directory with `GIT_CONFIG_GLOBAL=/dev/null`, `GIT_CONFIG_NOSYSTEM=1` and a fixture identity. CLI tests set `HOME` and `XDG_STATE_HOME` to temporary directories.
 
+## Review fixes
+
+`/code-review` was run on this branch, and it was also run by hand. The results were nine findings, all fixed. Each test below failed on the code before its fix, except where noted.
+
+| Finding | Fix | Evidence |
+|---|---|---|
+| Fixtures kept inherited `GIT_DIR` and related variables, so under a Git hook they would write to the developer's repository | `8b328ce`: fixtures and CLI tests remove the runner's own `REMOVED_VARIABLES` | `tests/fixture_isolation.rs` sets the variables on a child test process only, pointing at a second disposable repository, which stays unchanged |
+| The branch and `HEAD` were read separately, so a switch in between could mix them | `34690c9`: a named branch is resolved through its full ref; the reading is repeated if `HEAD` or `reftable/tables.list` was replaced meanwhile | `tests/git_context_race.rs`: a `git` stand-in switches right after a chosen command, for a named branch, for detached `HEAD` in both ref formats, and away and back again. A `HEAD` that always moves is reported |
+| A leftover temporary file made every later save fail | `e0c357e`: up to 100 names are tried; existing files are never removed | Unit test in `src/review/selection.rs` |
+| A failing merge-base check blocked a usable stored baseline | `8b06831`: reported as unchecked; failing to start Git is still fatal | `a_failing_merge_base_check_keeps_the_stored_base_unchecked`. `git_that_cannot_be_started_is_still_fatal` guards the other half and also passed before |
+| A failed directory sync was reported as a failed save | `213ae71`: the sync is best effort | `a_directory_that_cannot_be_synced_does_not_fail_the_save` |
+| Git older than `GIT_NO_LAZY_FETCH` could fetch in a partial clone | `7cebee3`: `GIT_ALLOW_PROTOCOL` set to empty | `tests/git_no_fetch.rs`, see below |
+| Damage read as an unborn branch or a lost baseline | `7dc7a52`: unborn only when there is no such ref; `cat-file -e` separates absent objects | `tests/git_broken.rs`: ref to a missing object, garbage ref, unreadable ref, unreadable and corrupt commit |
+| Bidirectional and invisible characters reached the terminal | `4d9a877`: escaped in fields and error messages | `invisible_and_reordering_characters_are_escaped`, `errors_escape_them_too`; non-ASCII names still print as they are |
+| `--target ^main` ended in an internal-looking error | `3a5d636`: rejected as an invalid target | `a_target_that_excludes_commits_is_rejected_as_such` |
+
+**Transport block.** `git(1)` says a set `GIT_ALLOW_PROTOCOL` behaves as `protocol.allow=never` with the listed protocols allowed, overriding existing configuration. It does not spell out the empty value, so that was tested: in a `--filter=blob:none` clone of a local repository over `file://`, with `GIT_NO_LAZY_FETCH=0` and `protocol.allow` and `protocol.file.allow` set to `always` in the clone, reading the missing blob fails with `transport 'file' not allowed`, the blob stays missing and no file is added to the object store. With the variable unset, the same clone fetches it. Only `file://` and Git 2.98 were run, not an actual older Git.
+
 ## Commands and results
 
 Linux (CachyOS, kernel 7.4.0-6), `rustc` and `cargo` 1.100.1, Git 2.98.0.
 
-Each of the five commits `f3ae8b9`, `610af81`, `2e63f5a`, `db9f640` and `8a508c5` was exported with `git archive` and checked on its own, with its own target directory:
+Each commit was exported with `git archive` and checked on its own, with its own target directory. Before the merge: `f3ae8b9`, `610af81`, `2e63f5a`, `db9f640` and `8a508c5` (75, 85, 100, 112 and 113 tests). After it: `8b328ce`, `34690c9`, `e0c357e`, `8b06831`, `213ae71`, `7cebee3`, `7dc7a52`, `4d9a877`, `3a5d636` and `c2011c4` (128, 132, 133, 135, 136, 138, 140, 142, 143 and 143 tests).
 
-| Command | Result |
+| Command | Result on each commit |
 |---|---|
-| `cargo fmt --check` | Passed on each |
-| `cargo check --locked` | Passed on each |
-| `cargo test --locked` | Passed on each: 75, 85, 100, 112 and 113 tests |
-| `cargo clippy --locked --all-targets -- -D warnings` | Passed on each |
-| `cargo run --locked -- --help` | Passed on each |
-| `git diff --check ab325fd HEAD` | Passed |
+| `cargo fmt --check` | Exit 0 |
+| `cargo check --locked` | Exit 0 |
+| `cargo test --locked` | Exit 0; the one ignored test is the child that `fixture_isolation` starts itself |
+| `cargo clippy --locked --all-targets -- -D warnings` | Exit 0 |
+| `cargo run --locked -- --help` | Exit 0 |
+| `git diff --check bfe78d1 c2011c4` | Exit 0 |
 
-The built binary was also run by hand on a disposable repository: first choice of a target, a changed merge base after merging the target, `--reset-base`, `--target=--all`, a branch without a selection, and detached `HEAD` with and without `--target`. The output matched the behaviour above, and the selection file had mode `0600`.
+The whole suite also passed with `GIT_DIR`, `GIT_WORK_TREE` and `GIT_INDEX_FILE` pointing at a disposable repository, whose files under `.git` were unchanged afterwards.
+
+Before the merge, the built binary was also run by hand on a disposable repository: first choice of a target, a changed merge base after merging the target, `--reset-base`, `--target=--all`, a branch without a selection, and detached `HEAD` with and without `--target`. The output matched the behaviour above, and the selection file had mode `0600`.
 
 ## Decisions
 
 - Minimum Git 2.31, for `rev-parse --path-format`. Options were checked against the Git 2.98 manual pages.
-- Besides the required settings, the runner sets `core.fsmonitor=false` (a repository can name a program there), `core.warnAmbiguousRefs=true`, `GIT_NO_LAZY_FETCH=1` and `GIT_LITERAL_PATHSPECS=1`. Comparisons add `--no-relative` and `--ignore-submodules=none`, so configuration cannot hide changes.
+- Besides the required settings, the runner sets `core.fsmonitor=false` (a repository can name a program there), `core.warnAmbiguousRefs=true`, `GIT_NO_LAZY_FETCH=1`, an empty `GIT_ALLOW_PROTOCOL` and `GIT_LITERAL_PATHSPECS=1`. Comparisons add `--no-relative` and `--ignore-submodules=none`, so configuration cannot hide changes.
 - A target naming several refs is rejected, not resolved to Git's first choice.
 - Targets are compared as written: `main` and `refs/heads/main` are different choices, so switching spelling resolves the base again and says so.
 - If the stored target no longer yields a single merge base, the stored base stays in use and the output says it could not be checked.
@@ -48,9 +68,11 @@ The built binary was also run by hand on a disposable repository: first choice o
 ## Not checked or not handled
 
 - Windows and macOS: not built or run. The tests use Unix APIs, and file permissions are only set on Unix.
-- Rust 1.85 and Git older than 2.98: not run.
-- Shallow clones, partial clones, submodules, `safe.directory` refusals and repositories with SHA-256 objects: no test.
+- Rust 1.85 and Git older than 2.98: not run. The tests themselves need Git 2.45 or newer, for a `reftable` repository.
+- A pack, index or object directory without read permission can look to Git like an absent object, so a stored baseline in one is reported as gone.
+- A switch is noticed by the replaced file's inode and timestamps. Two switches within one timestamp tick that also reuse the inode would be missed for a detached `HEAD`.
+- Escaping also shows zero width joiners, so some emoji sequences and scripts that use them print escaped. A newline inside a path still wraps an error message onto an indented line.
+- Shallow clones, submodules, `safe.directory` refusals and repositories with SHA-256 objects: no test.
 - Power loss during a write, and two processes writing one selection at once: not tested. There is no lock.
 - A state directory inside the reviewed worktree (for example when the home directory is the repository) is not detected.
 - `run_diff` does not disable `filter.<name>.clean` programs, which Git runs when it compares worktree files. DL-09 compares no worktree content; DL-10 has to decide this.
-- `/code-review` has not been run on this branch.
