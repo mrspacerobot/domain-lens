@@ -1,299 +1,259 @@
-# Decision: the inline editor (DL-03)
+# Decision: what to build the editor on (DL-03)
 
 **Status: Proposed, waiting for the developer's confirmation.**
 
 Date: 2026-12-28. Issue: [#3](https://github.com/mrspacerobot/domain-lens/issues/3).
-Evidence: [validation](../validation/dl-03-editor.md) and `experiments/inline-editor/`.
+Evidence: [validation](../validation/dl-03-editor.md) and `experiments/neovim-editor/`.
 
-## Question
+## What the developer decided
 
-Can one view show the editable current source with read-only deleted baseline
-lines in between, where deleted text can never enter the buffer, the selection,
-the clipboard, undo history or the saved file?
+> "seems like a bad idea to maintain an editor, but i do want this feature also
+> with vim"
 
-Yes. A small widget of our own does it, and so does an existing crate,
-`ratatui-code-editor`, with the limits described below. Edtui 0.11.11 cannot do
-it cleanly.
+So the earlier recommendation, an editor widget of our own, is **rejected**
+([appendix](#appendix-the-rejected-editor-of-our-own)). The feature stays: one
+view with the editable current source and read-only deleted baseline lines in
+between, standard controls by default and an optional Vim mode, beside a flow
+pane. The question is what to build it on.
 
-## Recommendation: replace Edtui with our own widget
+## Recommendation: embed Neovim
 
-Keep Ratatui and Crossterm. Build the editor in this repository as three parts:
-an editing model over one exact `String`, a projection that decides which rows
-exist, and a renderer. The baseline is visible only to the projection and the
-renderer, so no editing command can reach deleted text.
+Run `nvim --embed`, draw its screen into a Ratatui pane, and keep the file in
+Domain Lens. It works well enough to build on, with one requirement it does not
+meet and some behaviour of Neovim's that the host has to work around.
 
-Three observations decide it. Each is a passing test in
-`experiments/inline-editor/tests/edtui_findings.rs`, or follows from the source.
+**It does not meet:** *all of a deleted block can be scrolled into view.*
+Neovim never draws a virtual line more than a window's height above the line it
+is attached to. A deleted block taller than the pane cannot be scrolled through.
+The prototype shows such a block a page at a time (F4, Shift+F4), with a line
+saying which part is shown. Every deleted line can be read, but not by scrolling,
+and the wheel and Page keys jump over the rest.
 
-1. **No way to add rows.** `EditorView` draws the lines of `EditorState` and
-   nothing else; its only gutter options are no, absolute or relative numbers.
-   Deleted rows can be spliced around an off-screen render (we tried it, and it
-   does work), but the adapter then owns the gutter, scrolling, paging and
-   mouse mapping, redraws the whole file on every frame, and reads Edtui's page
-   size as the file length.
-2. **Edtui still owns the edits, and some alter source.** After undo, a new
-   edit and redo, the new edit is discarded. Bracketed paste lands after the
-   character at the cursor, moves to another line if it starts with a newline,
-   and stores `\r` as text. Loading drops CRLF. The redo stack is private and
-   the `Action` enum is closed, so redo cannot be cleared from outside; an adapter
-   could only refuse to call it.
-3. **Standard controls are missing.** The only modeless bindings are Emacs-like:
-   no Shift selection, no Ctrl+Z. An adapter would write them anyway.
+**It costs:** a runtime dependency on Neovim, a standard mode that is a
+modeless imitation built on a modal editor, and more lines of our own code than
+the editor we rejected (none of them implement editing).
 
-What Edtui would still have given us is its Vim mode, which is much larger than
-ours. That is the real price of this recommendation.
+## The three candidates
 
-### Why not one of the other libraries
+| Criterion | Embedded Neovim | Modified `ratatui-code-editor` 0.0.6 | Modified Edtui 0.11.11 |
+|---|---|---|---|
+| Editing code we maintain | None: buffer, undo, motions and selection are Neovim's. About 110 lines of mappings and key filtering | A fork of the editor, or our own code around it | A fork of the editor, or our own code around it |
+| Real Vim | Yes | None; we would write it | A Vim-like mode: broad, not Vim |
+| Deleted lines in between | Yes, as virtual lines; **tall blocks are paged, not scrolled** | Built in; row type is private | No such rows; needs a fork or spliced render |
+| Flag reason beside its line | Yes | No; needs a fork | No; needs a fork |
+| Two number columns, `+`/`-` | Yes, `statuscolumn` | No; painted over its gutter, or a fork | No; needs a fork |
+| Standard controls | Configured, with differences listed below | Mostly present; CRLF, paste and unbound keys need work | Mostly missing |
+| Safety of the source | The host alone writes; two Neovim faults worked around | Edits are exact; its clipboard paste alters text; we own the save path | Its paste, redo and CRLF handling alter text; fixing needs a fork |
+| The user installs | Neovim 0.11 or newer | Nothing | Nothing |
 
-**This is a closer call than the Edtui one.** `ratatui-code-editor` already
-draws deleted baseline lines inside an editable view, and brings syntax
-highlighting. Unlike Edtui, every behaviour we found that alters source is in
-code an adapter can simply not call. We still recommend our own widget, for
-three reasons:
+The library columns rest on the findings recorded in
+`experiments/inline-editor/tests/` and the reading of their published sources.
+No fork of either was made, so the size of one is not measured.
 
-1. **Its rows are closed.** The row type is private: current line, deleted line
-   or fold marker. SPEC section 2 puts a review flag's reason beside its line,
-   and the code mockup draws it as a row between lines (DL-40). We could not
-   add that row without a fork. Its gutter is one number column with no
-   marker, also not configurable.
-2. **It would not take most of the work away.** We estimate 200 to 300 of the
-   experiment's roughly 1,650 non-blank, non-comment source lines. We would
-   still own key handling, Vim, clipboard, paste, paging, newline handling,
-   the gutter and click correction. This is an estimate: only the gutter and
-   the edit primitives were tried.
-3. **The workarounds are delicate.** Our gutter would have to be painted over
-   its output from our own comparison, matching its private row order. It also
-   splits lines at form feed, lone `\r` and U+2028, where our projection does
-   not, so those files would need special handling. CRLF files would have to be
-   converted to LF in memory, which mixed line endings do not survive.
+**Why not a library.** Both would make us maintain an editor, which is the
+thing the developer ruled out, and neither gives real Vim.
 
-**Choose `ratatui-code-editor` instead if** syntax highlighting, code folding
-and collapsed unchanged sections matter more than inline flag rows and exact
-control of the gutter, or if its maintainer accepts hooks for custom rows and
-gutter. Our recommendation leaves highlighting for DL-05 to build, which this
-crate would have given us.
+**If others were to use Domain Lens**, the Neovim requirement would weigh more:
+it would need a documented install step, testing against each supported Neovim
+release, and probably other platforms. For one developer with Neovim 0.13.0
+installed it weighs little. Without Neovim, Domain Lens would say so in one
+message and stop.
 
-**As an edit model only** (text, cursor, selection, undo, with our projection
-and renderer on top), neither library is worth it. Our model is `buffer.rs`
-and `history.rs`, 204 non-blank, non-comment lines. After the adapter each one
-needs, we estimate a net saving of 50 to 150 lines.
+## How it is embedded
 
-| Model | Would cost |
+`nvim --embed` with the `ext_linegrid` UI protocol: Neovim sends screen cells,
+we copy them into Ratatui cells, and we send keys, mouse events and pastes back
+over the same MessagePack-RPC channel that sets up the buffer and annotations.
+
+**Why not a terminal pane** (`tui-term` 0.3.4 with `vt100` 0.18.1 and
+`portable-pty` 0.9.0, all maintained and MIT). It was not prototyped. The
+argument is structural:
+
+- The RPC channel is needed anyway, for the baseline, the annotations, saving
+  and the host's copy of the buffer. A terminal pane adds to it, not replaces it.
+- Keys and mouse events would have to be encoded as terminal escape sequences
+  for Neovim to decode again. `nvim_input` takes key names, and `nvim_paste`
+  takes the pasted text itself.
+- It adds a terminal emulator between Neovim and the screen, with its own width
+  and colour behaviour, and three crates. It would replace about 280 lines
+  (`grid.rs`, `input.rs`).
+
+`nvim-rs` 0.10.0, the maintained Neovim client crate, was not used: it is
+LGPL-3.0 and async. The client we need is about 100 lines over `rmpv`.
+
+## Safety of the source
+
+- The buffer is named `domainlens://<file>` and has no file behind it. Neovim
+  never opens the real path.
+- `:w`, `:wq`, `:x`, `ZZ`, `:update`, `:wall` and Ctrl+S reach the host through
+  `BufWriteCmd`. Writing any other name, a line range or an append is refused.
+- The host records format (LF or CRLF, BOM, final newline, emptiness) and writes
+  the bytes. Mixed endings stay as they are. Invalid UTF-8 and files with NUL
+  bytes are refused at start and left alone.
+- Deleted lines and the flag are virtual lines. They are not buffer text, so
+  they cannot be yanked, recorded, undone into or saved.
+- The host keeps its own copy of the buffer. If Neovim exits with unsaved edits,
+  crashes, is killed, or hangs and is restarted, it starts again with them. If
+  the terminal closes, they are written beside the disposable copy.
+
+**Faults found in Neovim 0.13.0.** Each was reproduced without our code:
+
+| Fault | What we do |
 |---|---|
-| `ratatui-textarea` | Text becomes a list of lines, so we handle CRLF and the final newline around it. The cursor counts characters and can split a combining character. No way to group edits: replacing a selection is two undo steps, and a Vim insert session cannot be one. Setting the cursor takes 16-bit line and column numbers. |
-| `ratatui-code-editor` (`Code`) | Edits are exact and can be grouped, but it brings 16 Tree-sitter grammars and a system clipboard library to replace about 60 lines of history. The underlying `ropey` crate would do the same without them. |
+| `v$`, Home, `A` on a line with a multibyte character inserts inside it | The host refuses to save text that is not UTF-8 |
+| A click on the `statuscolumn` in Insert mode: typing afterwards cannot be undone | The host sends such clicks to the first column of text |
 
-## The reviews of our own editor
+And three traps in using it, found by tests and now covered: a `<Cmd>` mapping
+that moves the cursor in Insert mode also breaks undo; a key with no meaning is
+typed as its name (`<S-Del>`) into the text; and `messagesopt=wait:500` swallows
+the next key.
 
-**21 defects have been found in our editor so far, about 2,100 lines of source,
-and most of them lose or change source.** The experiment's own tests passed
-before every round. That is as serious as the Edtui faults above.
+**The first two were found by a randomized test**, not by reading. Expect more
+of this kind. They are rarer than the faults of our own editor and they are
+Neovim's to fix, but the host's checks are what protect the file.
 
-| Round | Found | Examples |
-|---|---|---|
-| First independent review | 12 | Ctrl+A, then Ctrl+V with an empty clipboard, erased the file |
-| While fixing it | 1 | Vim visual `p` replaced one character too many |
-| Second independent review, of those fixes | 6 | `w` on the last word jumped back, so `wx` deleted the wrong character |
-| Randomized test, written after the second review | 2 | The cursor could rest where Vim forbids, after a paste, a Shift+click or paging |
+## Containment of the reviewed repository
 
-The fixes caused some of what came next. Of the second review's six, four were
-introduced by fixes for the first (`w`, PageDown keeping a selection, and both
-faults in the new hangup watcher) and two were earlier fixes that did not go far
-enough (paste in Vim, the pending key). All 21 are fixed, each with a test that
-failed first. The last round of fixes (`d62ea76`) has had no independent review.
+Neovim starts with `--clean -u NONE -i NONE -n`, an emptied environment, every
+XDG directory and `HOME` inside a private directory, and that directory as its
+working directory. `nvim` is found only through absolute `PATH` entries.
 
-Where they were:
+| Attempt | Result |
+|---|---|
+| `.nvim.lua`, `.exrc`, `.nvimrc`, `plugin/`, `ftplugin/`, modeline, planted `init.lua`, `VIMINIT`, `./nvim` | Nothing runs |
+| `:q`, `ZZ` with nothing unsaved | Domain Lens quits |
+| `:q` with edits | Neovim refuses (E37) |
+| `:q!`, `ZQ`, `:cq`, `:bd!`, `:bw!` with edits | Neovim restarts with the edits; Ctrl+Q discards them |
+| `:e other`, `:split`, `:tabnew`, `:help` | Back to the one file in one window |
+| `:e!` | Back to the last save, from the host's memory |
+| `:w other`, `:saveas`, `:1w`, `:w >>` | Refused |
+| `:!cmd`, `:r !cmd`, `:%!cmd`, `:terminal` | Run nothing (`shell` is `false`); `u` undoes an emptied filter |
+| `gf`, `gF`, `gx`, `K` | Turned off |
+| Recording and replaying macros | Works; nothing is written to disk |
+| Swap, undo, backup, shada | None, anywhere |
 
-| Area | First round (13) | Second review (6) | Randomized test (2) |
-|---|---|---|---|
-| Vim commands and Vim's cursor and key rules | 7 | 3: `w` past the end, paste, pending key | 2 |
-| Code shared with standard controls | 6 | 3: paging selection, terminal restore, save against cleanup | 0 |
+**This is not a sandbox.** What the developer types in Vim mode runs with the
+developer's rights: `:lua`, `system([...])` or `:source` on a file from the
+repository can do anything. The protection is that nothing from the repository
+runs by itself.
 
-**A library would have avoided one of the 21**: the collapsed selection that
-blocked Backspace, in the edit model (`ratatui-code-editor` handles it, tested).
-It would have avoided none of the second review's six or the randomized test's
-two. Neither library has Vim, paging, a save path or terminal handling. Run
-against `ratatui-code-editor`, an empty insert erases a selection and a drag
-from another pane selects, as ours did (both tested).
+## Standard controls: what feels different
 
-**The recommendation against a library stands**, because the defects are mostly
-in code we would write either way. What changes is the price of writing it, and
-the advice on Vim:
+- The final newline is not selectable. Ctrl+A then Delete leaves one empty line.
+- Copy, cut and paste with Ctrl+C/X/V use a clipboard private to Neovim. The
+  system clipboard is neither read nor written; the terminal's own paste works.
+- Ctrl+C or Ctrl+X without a selection does nothing.
+- PageUp and PageDown move by Neovim's pages; the cursor lands near the top or
+  bottom, not at the same screen row.
+- An undo step is what was typed until the cursor moved or Enter was pressed.
+- Enter keeps the indentation of the line.
+- No Ctrl+Backspace or Ctrl+Delete word deletion, no Ctrl+Shift+Z.
+- Keys that standard editing does not define do nothing.
+- The last row of the pane is Neovim's command line, showing `-- INSERT --`.
 
-- **Vim is the largest source of defects: 12 of 21**, from about 20 commands.
-  Ship standard controls first, and add Vim in DL-06 only for keys the developer
-  names as needed. If broad Vim is a requirement, budget for it as the riskiest
-  part of the editor.
-- **Keep each rule in one place.** Vim's cursor position and the pending key
-  are now handled once, in `App::on_event`, so a new command cannot forget them.
-- **Carry `tests/random.rs` into DL-05 and DL-06** and have the code reviewed
-  independently. The test checks invariants, not intent: it cannot tell that
-  `w` landed on the wrong valid character.
+Vim mode is Neovim with no configuration. Two keys are the host's: Ctrl+Q quits
+(so it is not Vim's other block-selection key) and F2 switches controls.
 
-Two findings matter for any editor on this stack. Crossterm 0.29 never returns
-from `event::poll` once the terminal has hung up, so the application needs its
-own watch (`hangup.rs`), and that watcher must restore the terminal and wait for
-a save in progress.
+## Cost
 
-## Feature matrix
+**Runtime dependency.** Neovim 0.11 is the oldest release that documents every
+feature used (`virt_lines_overflow`, `messagesopt`). **Only 0.13.0 was
+tested.** The version is checked at start.
 
-Observed on Linux with headless tests; "ours" also in a pseudo-terminal.
-"Source" means read in the crate's code but not exercised.
+**Code we would own**, counted without blank and comment lines:
 
-| Need | Edtui 0.11.11 | Replacement prototype |
-|---|---|---|
-| Deleted rows between editable lines | No; only by splicing an off-screen render | Yes |
-| Separate old and new line numbers, `+`/`-` | No (source) | Yes |
-| Deleted text kept out of buffer, clipboard, undo, save | Yes when spliced outside it | Yes, by construction |
-| Insert at cursor, bracketed multi-line paste | Misplaced; `\r` kept | Yes; converted to the file's newline |
-| Redo after a new edit | Restores stale text | Discarded |
-| Undo depth | 100 steps | Unlimited |
-| CRLF | Dropped on load | Preserved |
-| Missing final newline | Preserved | Preserved and labelled |
-| Shift selection, Ctrl+C/X/V/Z | No | Yes |
-| Combining characters | Cursor can split them | Moved and deleted as one |
-| Vim | Broad: motions, operators, text objects, find, search, dot-repeat (source) | Small subset, listed below |
-| Line wrapping | Yes (source); its own docs warn about mouse use | No; scrolls sideways |
-| Syntax highlighting | Built in, syntect (source) | None yet |
-| Search | Yes (source) | None |
-| Mouse click, drag, wheel | Yes; wheel also moves the cursor (source) | Yes; wheel scrolls only |
-| System clipboard | On by default (`arboard` feature) | In-process only |
+| Part | Lines |
+|---|---|
+| Embedding: RPC, process, startup, screen, input | 670 |
+| Keeping the file: save, containment, host copy, restart, routing | 750 |
+| Deleted lines, gutter, flag, paging (Lua) | 255 |
+| Standard controls | 85 |
+| Demo shell: layout, flow, terminal, disposable copy | 500 |
+| **Total** (1,807 Rust, 451 Lua) | **2,260** |
 
-## Versions and licences
+The rejected editor was about 1,650 by the same count (about 2,100 with blanks
+and comments, against 2,700 here). **Neovim does not reduce the amount of code.**
+It changes its kind: about 790 lines that defined what editing does become about
+670 lines of plumbing with a protocol someone else defines.
 
-Built and tested with rustc and cargo 1.100.1. The experiment's `Cargo.lock`
-is the exact record.
+**Performance**, release build, 140x40, on this machine: start 35 ms at 500
+lines and 150 ms at 50,000; key press to frame 1.4 ms, 5 ms at 10,000 lines and
+32 ms at 50,000. Memory about 20 MiB at 500 lines and 60 MiB at 50,000, both
+processes together. The whole file is compared again on every change.
 
-| Crate | Version | Licence | Use |
-|---|---|---|---|
-| ratatui (with ratatui-core 0.1.2, crossterm 0.29.0) | 0.30.2 | MIT | Terminal UI; needs Rust 1.88 |
-| similar | 3.3.0 | Apache-2.0 | Line comparison |
-| unicode-segmentation | 1.14.0 | MIT OR Apache-2.0 | Grapheme and word boundaries |
-| unicode-width | 0.2.3 | MIT OR Apache-2.0 | Cell widths |
-| signal-hook | 0.3.18 | Apache-2.0/MIT | Clean up on signals |
-| rustix | 1.1.7 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT | Notice a closed terminal |
-| edtui (tests only) | 0.11.11 | MIT | Evidence; compatible with ratatui 0.30.2 |
-| ratatui-code-editor (tests only) | 0.0.6 | MIT | Evidence |
-| ratatui-textarea (tests only) | 0.9.5 | MIT | Evidence |
+## Loading the developer's own Neovim configuration
 
-Edtui and Ratatui resolve to the same `ratatui-core`, so compatibility is not
-the problem. Every crate built for Linux in the experiment has a permissive
-licence.
+It could be offered later as an explicit choice, off by default. It would bring
+their keys and colours, and these risks:
 
-Adopting this raises the minimum Rust version from the root's 1.85 to **1.88**
-(Ratatui 0.30.2). DL-04 should make that change deliberately.
+- Plugins, language servers, formatters and project-local settings can run code
+  from the reviewed repository.
+- Format-on-save or trimming autocommands change what the host is asked to write.
+- Plugins that set `statuscolumn`, folds, wrapping or their own diff signs would
+  fight the annotations.
+- Mappings can bypass standard controls and the behaviour the tests establish.
+- A startup prompt or a slow plugin blocks the pane.
 
-## The other libraries
+A smaller step would be a Domain Lens settings file of the developer's own, read
+from outside the repository, for options and mappings without plugins.
 
-The three versions were current on 2026-12-28. Their published source was read.
-"Tested" means a passing test in
-`experiments/inline-editor/tests/code_editor_findings.rs` or
-`textarea_findings.rs`; everything else is from the source.
-
-| Question | ratatui-textarea 0.9.5 | tui-textarea 0.7.0 | ratatui-code-editor 0.0.6 |
-|---|---|---|---|
-| Rows that are not in the buffer | No | No | Yes: deleted lines and fold markers only (tested) |
-| Two number columns, `+`/`-` | No; one number column | No; one number column | No; can be painted over its padding (tested) |
-| Scrolling | Widget; page and line calls | Widget; page and line calls | Widget; wheel only, no paging |
-| Mouse | Wheel; `screen_to_data` for our own clicks | Wheel only | Click, drag, double and triple click |
-| Redo after a new edit | Discarded (tested) | Discarded | Discarded (tested) |
-| Undo | Per key; 50 steps unless raised (tested) | Per key; 50 unless raised | Per key; 1,000 (tested); can group (tested) |
-| Bracketed paste | No handler; `insert_str` is exact but keeps a lone `\r` (tested) | No handler; same `insert_str` | No handler; `InsertText` is exact (tested) |
-| Clipboard paste | Internal yank buffer | Internal yank buffer | System clipboard; reindents and drops the final newline (tested without the clipboard) |
-| CRLF | End of line is after `\r`, so typing splits the ending (tested) | Same code shape; not tested | Same fault from a click; Enter writes bare `\n` (tested) |
-| Missing final newline | Kept if the app splits and joins itself (tested) | Same; not tested | Kept (tested); no label on screen |
-| Shift selection | Yes (tested) | Yes | Yes (tested) |
-| Ctrl+Z | Not bound; Ctrl+U (tested) | Not bound | Yes |
-| Other keys | Emacs-like; Ctrl+V pages down | Emacs-like | Unbound Ctrl+letter types the letter; Delete, Home, End, paging ignored (tested) |
-| Combining characters | Cursor splits them (tested) | Cursor splits them | Grapheme movement |
-| Vim | Not in the library; an example program | Not in the library; an example program | None |
-| Syntax highlighting | None | None | Tree-sitter, including Rust, Java, Python |
-| Works with ratatui 0.30.2 | Yes (tested) | **No**; built for 0.29 | Yes (tested) |
-| Licence | MIT | MIT | MIT |
-| Maintenance | Active; under the ratatui organisation; released 2026-11-28 | Last release 2024-10, last commit 2024-12 | One personal repository; six 0.0.x releases; last commit 2026-07 |
-| Extra weight | Small | Small | 16 grammars compiled from C; `arboard` cannot be turned off |
-
-## Cost and weaknesses of the replacement
-
-- **We maintain an editor.** About 2,100 lines of source in the experiment,
-  including the demo shell, and about 1,400 of its own tests. Bugs in it can damage
-  source, as the review above shows.
-- **Vim is thin.** Supported: `h j k l w b 0 $ G gg i a I A o O x dd yy p P v
-  y d u Ctrl+R`, arrows, PageUp/PageDown. Not supported: counts, `c`, `e`, `D`,
-  `J`, `r`, text objects, find, search, dot-repeat, registers, `V`, Ctrl+D/U/F/B.
-  Each is new code. If broad Vim coverage matters most, this is the reason to
-  reject the recommendation.
-- **Performance is linear in file size on every key.** The whole file is
-  compared again each time. Measured in a release build at 140x40, per
-  keystroke: about 0.5 ms at 500 lines, 2 ms at 2,000, 8 ms at 10,000 and
-  50 ms at 50,000. Undo history is unbounded.
-- **Missing:** wrapping, syntax colours, search, indentation help (Tab inserts a
-  tab, also in Python), system clipboard, Ctrl+Shift+Z.
-- **Unicode:** widths come from `unicode-width`. Terminals disagree on some
-  emoji sequences, which would misalign the cursor. No bidirectional text.
-  Control and zero-width characters show as `�`.
-- **CRLF and LF look alike:** a line that differs only by its ending shows as
-  `-` and `+` with identical text.
-- **A typing run is one undo step** until the cursor moves or another key is
-  used, which is coarser than many editors.
-
-## Adapter responsibilities
-
-1. Hold one authoritative `String`. Never rebuild it from rows or split lines.
-2. Give editing commands no access to the baseline or to rows.
-3. Keep positions as byte offsets on grapheme boundaries, never screen rows.
-4. Rebuild the projection after every edit against the same baseline.
-5. Map clicks on deleted rows to a boundary; never to a deleted position.
-6. Clear redo on every new edit; treat a paste as one step.
-7. Convert pasted newlines to the file's newline.
-8. Draw control characters as marks, so file content cannot drive the terminal.
-9. Restore the terminal on return, error, panic and signal, and end when the
-   terminal hangs up.
-10. Ignore Ctrl and Alt letters as Vim commands, and drop a half-typed command
-    on any other event except pointer movement and key releases.
-11. Apply Vim's cursor rules after every event, not in each command.
-
-## Conventions the projection fixes
+## Conventions the view fixes
 
 - A line is compared with its terminator, so a missing final newline or a
   change between CRLF and LF is a change.
-- A deletion anchors before a current line: 0 at the start of the file, the
-  line count at the end. In a replacement, deleted rows come first.
-- A text that is empty or ends in a newline gets one unnumbered row for the
-  cursor, after any deletions at the end.
-- Clicking a deleted row, text or gutter, puts the cursor at the start of the
-  line it is anchored before, or the end of the text. The view does not move.
-- A selection is a range of the current source. Copying across deleted rows
-  copies only current text, and deleted rows are never highlighted.
-- Up and Down skip deleted rows. PageUp, PageDown, the wheel and Ctrl+Up/Down
-  can scroll through a deleted block of any length.
+- Deleted lines stand above the current line that follows them, or below the
+  last line. In a replacement they come first. The flag stands directly above
+  its line.
+- Moving to another line brings the deleted block above it into view; reaching
+  the last line brings the block after it into view.
+- Folds are never drawn closed, so they cannot hide a deletion or a flag.
+- Lines do not wrap; deleted lines scroll sideways with the source.
 
-## What later issues should build on
+## What later issues become
 
-- **DL-04:** start from `projection.rs`, `view.rs`, `cells.rs`, `hangup.rs` and
-  their tests.
-  Decide whether to keep `similar`, and whether to cache the projection instead
-  of rebuilding it for both input and drawing.
-- **DL-05:** start from `buffer.rs`, `history.rs`, `editor.rs` and
-  `keys/standard.rs`. Its step "wire through the adopted buffer API" now means
-  this API. Syntax highlighting needs a separate choice; it should produce
-  foreground spans and leave change and selection backgrounds to the renderer.
-- **DL-06:** extend `keys/vim.rs` over the same buffer and history. Agree the
-  required key list first, since none of it comes free.
-- **DL-07:** replace the newline rule here (first newline wins) with a real
-  policy for mixed endings, BOM and encodings.
+| Issue | Was | Becomes |
+|---|---|---|
+| DL-04 projection | Positions, rows and mapping for our editor | **Much smaller.** Neovim maps positions. Left: the comparison and virtual lines, and tests of their edge cases |
+| DL-05 editing and syntax | Write editing, undo, paste, highlighting | **Much smaller.** Highlighting comes from Neovim's runtime. Left: the embedding itself (screen, input, resize) and the standard-mode mappings, which need the most care |
+| DL-06 Vim | Write a Vim subset | **Nearly gone.** Left: the mode switch, the indicator, and documenting the host's keys |
+| DL-07 source I/O | Load and save bytes | **About the same.** The host still owns encoding, atomic replacement and external changes. Its input is Neovim's lines and buffer options |
+| DL-08 guards | Dirty state, prompts, recovery | **About the same, plus** Neovim exiting, crashing or hanging |
 
-The experiment is disposable. Move the parts above into the application with
-their tests, reviewed as new code.
+The experiment is disposable. Move its parts into the application with their
+tests, reviewed as new code.
 
-## If the developer would rather use a library
+## Versions and licences
 
-Use `ratatui-code-editor`, not Edtui. It would mean: pin the exact version;
-call its edit actions directly and never its key handler, copy, cut, paste or
-Enter; convert CRLF to LF on load and back on save, and refuse mixed endings;
-paint our gutter and correct clicks on deleted rows; write Vim; and give up
-inline flag rows or fork it. Prototype that before DL-04.
+Built and tested with rustc and cargo 1.100.1 and Neovim 0.13.0 (Apache-2.0,
+installed by the developer, not distributed).
 
-**With Edtui.** It would mean: splice its off-screen render; write paste, standard controls,
-paging and the wheel outside it; avoid its redo (or fix it upstream and wait
-for a release); and convert CRLF around it. We do not recommend it.
+| Crate | Version | Licence | Why | Maintenance |
+|---|---|---|---|---|
+| ratatui | 0.30.2 | MIT | Terminal UI; needs Rust 1.88 | Active |
+| rmpv (with rmp 0.8.15) | 1.3.1 | MIT | MessagePack values for the RPC channel | Released 2025-12; widely used |
+| rustix | 1.1.7 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT | Notice a closed terminal | Active |
+| signal-hook | 0.4.7 | MIT OR Apache-2.0 | Clean up on signals | Released 2026-12 |
+
+The minimum Rust version rises from the root's 1.85 to 1.88 with Ratatui;
+DL-04 should make that change deliberately.
+
+## Appendix: the rejected editor of our own
+
+Kept as a record; the code is in `experiments/inline-editor/` and its full
+reasoning in this file's history (`8c863e8`).
+
+It showed that the view is possible: about 2,100 lines with a small Vim subset,
+passing its tests. It was rejected because we would maintain an editor, and
+because of what that already cost: **21 defects, most losing or changing
+source**, found by two independent reviews and a randomized test although the
+experiment's own tests passed before each. 12 were in about 20 Vim commands.
+
+Its comparison of libraries still holds. Edtui 0.11.11 has no way to add rows,
+places bracketed paste wrongly, redoes stale text after a new edit and drops
+CRLF. `ratatui-code-editor` 0.0.6 draws deleted lines but its rows and gutter
+are closed, and CRLF breaks on click and Enter. `ratatui-textarea` 0.9.5 has no
+extra rows. Neither has Vim.
+
+Lessons carried into the new experiment: one place for each rule, a randomized
+test with invariants, independent review, and a watch for the closed terminal,
+since Crossterm 0.29 never returns from `event::poll` after a hangup.

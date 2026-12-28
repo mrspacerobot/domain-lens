@@ -282,3 +282,14 @@ fn typing_after_a_click_on_the_line_numbers_can_be_undone() {
         assert_eq!(h.text(), "1\n2\n3\n");
     }
 }
+
+/// Found by tests/random.rs: after every line was deleted the host's copy, which
+/// decides what is unsaved and what is recovered, was a line short.
+#[test]
+fn the_hosts_copy_follows_the_buffer_after_every_line_is_deleted() {
+    let mut h = Setup::vim("a\nb\n").start();
+    h.typed("ggdGP");
+    assert_eq!(h.text(), "a\nb\n\n");
+    let lines = h.lua("return vim.api.nvim_buf_line_count(0)");
+    assert_eq!(lines.as_u64(), Some(3));
+}

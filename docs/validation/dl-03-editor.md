@@ -1,224 +1,158 @@
-# DL-03 validation: inline editor experiment
+# DL-03 validation: Neovim as the editor
 
 Date: 2026-12-28. Decision: [editor.md](../decisions/editor.md), proposed.
 
 ## Tested revision
 
-Code: `d62ea76` on `issue-3-inline-editor`, which includes the merge of the
-reviewed DL-02 contracts (`4d24898`, `e857a63`). The commit that adds these results also lowers the
-randomized test from 600 runs to 300 and otherwise changes documentation.
-
-Linux 7.4.0-6-cachyos, rustc and cargo 1.100.1.
+Branch `issue-3-inline-editor`, the code of the commit that adds this file.
+Linux 7.4.0-6-cachyos, rustc and cargo 1.100.1, Neovim 0.13.0. No other Neovim
+version was run.
 
 ## Commands and results
 
-In the repository root; `Cargo.toml`, `Cargo.lock`, `src/` and `tests/` are
-unchanged by DL-03 (compared with `199597b`), as are `examples/`, `prototypes/`
-and `example-flow.json`.
+In the repository root; `Cargo.toml`, `Cargo.lock`, `src/`, `tests/`,
+`examples/`, `prototypes/` and `example-flow.json` are unchanged by DL-03.
 
 | Command | Result |
 |---|---|
 | `cargo fmt --check` | pass |
 | `cargo check --locked` | pass |
-| `cargo test --locked` | pass, 84 tests |
+| `cargo test --locked` | pass, 85 tests |
 | `cargo clippy --locked --all-targets -- -D warnings` | pass |
 | `cargo run --locked -- --help` | pass |
 
-In `experiments/inline-editor/`:
+In `experiments/neovim-editor/`:
 
 | Command | Result |
 |---|---|
 | `cargo fmt --check` | pass |
-| `env -u WAYLAND_DISPLAY -u DISPLAY cargo test --locked` | pass, 116 tests (36 record other crates: 11 Edtui, 17 ratatui-code-editor, 8 ratatui-textarea) |
+| `cargo test --locked` | pass, 90 tests |
 | `cargo clippy --locked --all-targets -- -D warnings` | pass |
 | `cargo build --locked` | pass |
-| `python3 -I pty/pty_pass.py target/debug/inline-editor <scratch dir>` | pass, 54 checks, 0 failures |
+| `python3 -I pty/pty_pass.py target/debug/neovim-editor <scratch dir>` | pass, 82 checks, 0 failures |
+| `python3 -I pty/measure.py target/release/neovim-editor <scratch dir>` | results below |
 
-The last row is a **pseudo-terminal pass**: the real binary on a pty, driven by
-a script that sends xterm key and SGR mouse sequences. No terminal emulator
-drew anything.
+The headless tests drive the real application with Crossterm events against a
+real Neovim and draw on Ratatui's test backend. The **pseudo-terminal pass**
+runs the real binary on a pty with xterm key and SGR mouse sequences. No
+terminal emulator drew anything.
 
-## Library comparison
+Every Neovim ran with `--clean` in a private directory. The developer's Neovim
+directories and the system clipboard were never touched.
 
-The published sources of `ratatui-textarea` 0.9.5, `tui-textarea` 0.7.0 and
-`ratatui-code-editor` 0.0.6 were downloaded from crates.io and read. Version
-dates come from the crates.io registry, repository activity from GitHub's
-public API. The last two libraries have tests here; `tui-textarea` was not
-built or run, because it targets ratatui 0.29.
+## Evidence by topic
 
-`ratatui-code-editor` links the system clipboard library with no way to turn it
-off. Its tests call no clipboard method or action, and ran with the display
-variables unset.
-
-Keystroke cost with a one-line change and the diff shown, release build,
-140x40, measured once with a temporary test that is not committed:
-
-| Lines | 500 | 2,000 | 10,000 | 50,000 |
-|---|---|---|---|---|
-| ratatui-code-editor, plain text | 0.5 ms | 1.5 ms | 7 ms | 36 ms |
-| ratatui-code-editor, Rust highlighting | 1.4 ms | 4.4 ms | 22 ms | 115 ms |
-
-The line savings quoted in the decision are estimates. No adapter over either
-library was written beyond the gutter painting test.
-
-## Code review findings
-
-An independent review reported 12 defects. All were reproduced before fixing:
-15 tests in `tests/review.rs` failed, as did the closed-terminal cases of the
-pty pass (the program kept running and left its copy). One more defect, Vim
-visual `p` replacing an extra character, was found and tested the same way.
-
-| Finding | Test |
+| Topic | Tests |
 |---|---|
-| 1 empty paste | `r1_…` (two) |
-| 2 quit warning | `r2_…` |
-| 3 Ctrl/Alt letters | `r3_…` |
-| 4 pending command | `r4_…` |
-| 5 Shift+PageDown | `r5_…` |
-| 6 `G` and the row after the last newline | `r6_…` (two) |
-| 7 hangup | pty pass: closed terminal with and without SIGHUP, SIGHUP alone |
-| 8 empty selection | `r8_…` |
-| 9 PageDown moves up | `r9_…` (two) |
-| 10 `dd`, `p` line endings | `r10_…` (two) |
-| 11 repeated `p` | `r11_…` |
-| 12 drag from outside | `r12_…` |
-| Visual `p` | `r13_…` |
+| Deleted and added lines, numbers, flag, edge cases | `tests/virtual_lines.rs` |
+| Standard controls | `tests/standard.rs` |
+| Vim controls, save commands | `tests/vim.rs` |
+| Bytes: LF, CRLF, mixed, BOM, no final newline, empty, invalid UTF-8, NUL | `tests/bytes.rs` |
+| Containment, quit and write commands | `tests/containment.rs`, pty pass |
+| Missing, failing, silent, old, killed and hung Neovim; prompts; sizes | `tests/failures.rs`, pty pass |
+| Scenarios of the earlier defects, Neovim faults | `tests/defects.rs` |
+| Random input with a fixed seed | `tests/random.rs` |
+| Screens at 80x24 and 140x40 | `tests/captures.rs`, [80x24](dl-03-captures/neovim-80x24.txt), [140x40](dl-03-captures/neovim-140x40.txt) |
 
-The Vim expectations for 6, 11 and the visual `p` were compared with Vim run
-headless. One difference is deliberate: after `dd` and `p` on a one-line file,
-Vim keeps an extra empty line, and ours returns the file byte for byte.
+Captures hold text only; colours were not looked at by a person. The 80x24
+capture is taken after one PageDown.
 
-Findings 1, 8 and 12 were also run against `ratatui-code-editor`
-(`tests/code_editor_findings.rs`, `review_…`).
-
-### Second review
-
-It reported six defects in the fixes above. All were reproduced first.
-
-| Finding | Area | Test |
-|---|---|---|
-| 1 `w` and other motions past the last line | Vim | `s1_…` |
-| 2 PageDown kept a selection | Shared | `s2_…` (two) |
-| 3 terminal paste past the end in Vim | Vim rule, paste code | `s3_…` |
-| 4 pending key kept across clicks and resize | Vim rule, app routing | `s4_…` (two) |
-| 5 watcher left the alternate screen and mouse on | Shared | pty pass, `--stall` |
-| 6 cleanup left `save.tmp` behind | Shared | `s6_…` (two) |
+The old-version check is a unit test on a made-up version answer; no old Neovim
+was run.
 
 ### Randomized test
 
-`tests/random.rs` sends 80 random keys, pastes, clicks and page moves per run to
-small sources in both modes, with a fixed seed. After every event it checks the
-cursor and selection are on grapheme boundaries, Vim's cursor rules, that undoing
-and redoing everything gives the original and current bytes, and that no baseline
-text reached the source.
+`tests/random.rs` sends 60 runs of 60 random keys, pastes, clicks, wheel turns
+and control switches. After every event the host's copy must equal Neovim's
+buffer and hold no baseline text; a broken character must not be saved. At the
+end, undoing everything must give the original bytes, and no register may hold
+baseline text.
 
-Run against the code before the second round of fixes (600 runs), 85 runs failed,
-all on where Vim's cursor rested:
+Longer one-off runs found what the short one did not: a split multibyte
+character and undo losing typed text (status column click, `<Cmd>` mappings).
+Each now has its own test. BIG_RUN
 
-| First failure in the run | Runs | Status |
-|---|---|---|
-| Normal mode past a line's last character after a paste, such as onto an empty line | 49 | New, `t1_…` |
-| After the final newline, by paste | 21 | Review finding 3 |
-| Visual mode on that row, by Shift+click or PageDown | 15 | New, `t2_…` |
+### Virtual line edge cases
 
-It found no boundary, undo or baseline fault. After the fixes it passed, also in
-a one-off run of 40,000 runs of 120 events.
-
-## Evidence per acceptance criterion
-
-### Current source plus deleted annotations beside a static flow
-
-- Captures from Ratatui's test backend: [140x40](dl-03-captures/140x40.txt) and
-  [80x24](dl-03-captures/80x24.txt). The flow is `example-flow.json`, loaded
-  with `domain_lens::flow::compat::adapt_v1`. Old and new numbers are separate
-  columns, with `+` and `-` as well as background colour. Captures hold text
-  only; colours were not looked at by a person.
-- `tests/render.rs` compares both captures and checks that a full selection
-  highlights no deleted row.
-- `tests/projection.rs`: deletions at start, middle and end; replacement; empty
-  baseline and current; a 200-line block; missing final newline; row and
-  position mapping.
-
-### Movement, selection and copy across deletions, paste, undo/redo, controls, Vim
-
-`tests/editing.rs` and `tests/vim.rs` send Crossterm events through the same
-entry point as the terminal. Expected strings are written by hand.
-
-| Behaviour | Test |
+| Case | Result |
 |---|---|
-| Insert, replace, delete lines | `insert_replace_and_delete_lines_save_only_current_source` |
-| Copy, cut, select all across a deletion | `copy_and_cut_across_…`, `select_all_copies_…` |
-| Paste across a deletion; multi-line; leading newline | `paste_over_a_selection_…`, `paste_lands_exactly_…` |
-| Undo to original bytes, redo | `undo_returns_the_exact_original_bytes_…`, `a_new_edit_discards_redo` |
-| Click and drag on and across deleted rows | `clicking_a_deleted_row_…`, `a_drag_across_…`, `a_click_on_a_deleted_row_does_not_move_the_view` |
-| Paging and wheel through a long block | `the_keyboard_can_page_through_…`, `the_wheel_and_ctrl_arrows_…` |
-| Unicode, wide and combining | `wide_and_combining_…`, `a_click_on_either_half_…` |
-| Missing final newline, CRLF, empty files | `a_missing_final_newline_…`, `crlf_files_…`, `empty_baseline_and_empty_current` |
-| Vim indicator, commands, selection, undo | all of `tests/vim.rs` |
+| Deletions before the first line | Neovim hides them by default; shown by setting `topfill` |
+| Deletions after the last line | Hidden on reaching the line by default; scrolled into view |
+| Block shorter than the window | All reachable by arrows, Page keys, Ctrl+arrows and wheel |
+| **Block taller than the window** | **Cannot be scrolled through.** Readable a page at a time with F4 |
+| Empty or emptied file | Deletions shown |
+| Wrapped lines (`:set wrap`) | Deletions shown; deleted lines are cut at the edge |
+| Clicking a deleted line | Cursor goes to current text; nothing deleted can be edited |
+| Selecting across one | Only current text is selected and copied |
+| Folds | Never drawn closed |
+| 3,000 lines with 300 deletions | Correct at both ends |
 
-The pseudo-terminal pass also covered typing, bracketed paste, copy across
-deleted rows, undo, redo, a mouse click on a deleted row, wheel, page keys and
-Vim `dd`/`u` at 80x24. The clipboard is in-process; the system clipboard was
-never read or written.
+## Measurements
 
-### Only current source is saved, to a disposable fixture
+Release build, 140x40. Files have one line in 100 deleted and one in 97
+changed. Start is the median of five, to the first screen with text. Key to
+frame is from writing the key to the pty until its character arrives back, 40
+presses; a terminal's own drawing is not included.
 
-- Saved bytes are compared with hand-written expectations headlessly and in the
-  pty pass (there, the unchanged part of the expectation is the fixture file).
-- The demo takes no file path. It writes its own copy in a new private directory
-  under `TMPDIR`, refuses a `TMPDIR` inside a Git working tree, and replaces the
-  copy by rename so a planted symlink is not followed (`tests/fixture.rs`).
-- Cleanup: the copy and its directory are removed after quit, error, panic and
-  SIGTERM, SIGHUP or a closed terminal (pty pass), and files it did not create are left (`tests/fixture.rs`).
-  SIGKILL or power loss would leave the directory behind.
-- `the_demo_leaves_the_repository_example_untouched` and the unchanged `git
-  status` cover the repository examples.
+| Lines | 500 | 10,000 | 50,000 |
+|---|---|---|---|
+| Start | 35 ms | 46 ms | 150 ms |
+| Key to frame, median | 1.4 ms | 5.2 ms | 32 ms |
+| Key to frame, 95th percentile | 2.0 ms | 11 ms | 37 ms |
+| Memory, Domain Lens | 6 MiB | 9 MiB | 20 MiB |
+| Memory, Neovim | 15 MiB | 21 MiB | 42 MiB |
 
-### Versions, Linux results, limitations, decision
+## The 21 defects of the rejected editor
 
-In [editor.md](../decisions/editor.md). The replacement is prototyped far enough
-to run every behaviour above.
-
-## Terminal restoration
-
-After quit, forced error, forced panic and SIGTERM, the pty's termios settings
-equalled those before launch, and the output left the alternate screen, turned
-off mouse capture and bracketed paste, and showed the cursor.
+| Old defect | With Neovim |
+|---|---|
+| Empty paste erases a selection (1) | **Came back** in the first standard-mode mapping; fixed |
+| Collapsed selection (8) | **Came back**, worse: typing replaced a character; fixed |
+| PageDown moves up (9) | **Came back**; fixed for PageUp and PageDown. Shift+Page not checked |
+| Ctrl and Alt letters (3) | Standard mode forwards only its own keys; in Vim mode they are Vim's |
+| Quit warning, paging with a selection, drag from outside (2, 12, s2) | Tested; do not occur |
+| Vim commands and cursor rules (4, 5, 6, 10, 11, 13, s1, s3, s4, t1, t2) | Neovim's own behaviour. `p` over a selection with an empty register deletes it |
+| Closed terminal (7), half-saved file (s6) | Tested; do not occur |
+| Watcher not restoring a stuck terminal (s5) | Same code as before; **not re-tested** here |
 
 ## Not checked
 
-- Ghostty 1.4.0, Alacritty 0.17.0 and Herdr 0.9.5 are installed here but the
-  demo was **not** run in any of them. No window was opened.
-- Real keyboard and mouse input, colours, cursor shape and position as drawn,
-  resizing a live window, IME and dead-key input, emoji alignment.
-- The system clipboard, including the terminal's own copy and paste. With mouse
-  capture on, terminal selection usually needs Shift.
-- Kitty keyboard protocol, tmux, SSH, non-UTF-8 locales, other platforms.
-- Files over 50,000 lines, very long single lines, memory use.
-- The fixes for the second review and the randomized test have not been reviewed
-  independently.
-- A save that hangs (a stuck file system) would also hang the watcher.
-- A real terminal window being closed; only the pty master was closed.
+- Ghostty, Alacritty and Herdr: the demo was not run in any of them.
+- Real keyboard and mouse, colours, the cursor as drawn (its shape does not
+  follow the Vim mode), live window resizing, IME and dead keys, emoji widths.
+- The system clipboard. With mouse capture on, terminal selection usually needs
+  Shift.
+- Neovim 0.11 and 0.12, other platforms, tmux, SSH, non-UTF-8 locales.
+- Very long single lines; files over 60,000 lines.
+- A paste large enough to fill the pipe to a hung Neovim would block Domain Lens.
+- A terminal restored after a forced error or panic (checked for the earlier
+  experiment with the same `terminal.rs`).
+- No independent review of this experiment yet.
 
 ## Manual checklist (a few minutes)
 
 Run in Ghostty, then Alacritty, then a Herdr pane:
 
 ```text
-cd experiments/inline-editor && cargo run --locked
+cd experiments/neovim-editor && cargo run --release --locked
 ```
 
 Add `-- --vim` to start in Vim mode. Nothing outside a temporary copy is written.
 
-1. Flow on the left; `-` rows and `+` rows are readable and clearly different.
-2. Arrow down to line 22 and through the deleted block: the cursor skips it.
-3. Click a deleted row, type a letter: it appears at the start of the `+` line
-   below the block. Ctrl+Z.
-4. Shift+Down across the block, Ctrl+C, Ctrl+End, Ctrl+V: no deleted text.
-5. Paste two lines from another application with Ctrl+Shift+V: they land at the
-   cursor, unaltered. Ctrl+Z removes both at once.
+1. Flow on the left; `-` rows, `+` rows and the flag are readable and distinct.
+2. Arrow down through the deleted block: the cursor skips it.
+3. Click a deleted row, type a letter: it lands in current text. Ctrl+Z.
+4. Shift+Down across the block, Ctrl+C, Ctrl+End, End, Ctrl+V: no deleted text.
+5. Paste two lines from another application with Ctrl+Shift+V.
 6. Drag with the mouse, use the wheel, PageUp and PageDown.
-7. Look at the `雪 Śnieżka, café` line: arrow across it, cursor stays aligned.
-8. F2, then `dd`, `p`, `u`; the header shows the mode.
-9. Resize the window narrow and wide.
+7. Look at the `雪 Śnieżka, café` line: arrow across it.
+8. F2, then `ci"`, `.`, `u`, `:w`; the header shows the mode.
+9. Make the window short and press F4 above a deleted block.
 10. Ctrl+S, type, Ctrl+Q (warns), Ctrl+Q: the shell is normal afterwards.
+
+## The earlier experiment
+
+`experiments/inline-editor/` (our own editor and the library tests) was
+validated at `d62ea76`: its tests, 116 then, and a 54-check pty pass passed. Its
+findings are summarised in the decision's appendix, and the full earlier record
+is in this file's history (`8c863e8`).

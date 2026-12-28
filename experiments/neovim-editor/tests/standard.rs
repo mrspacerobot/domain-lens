@@ -95,6 +95,8 @@ fn a_paste_with_nothing_copied_keeps_the_selection() {
     h.ctrl('a');
     h.paste("");
     assert_eq!(h.text(), "abc\n");
+    h.ctrl('v');
+    assert_eq!(h.saved(), b"abc\n");
 }
 
 #[test]

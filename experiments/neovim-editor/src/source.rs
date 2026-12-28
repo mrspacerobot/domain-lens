@@ -49,6 +49,11 @@ impl Source {
         let first = first.min(held);
         let last = last.unwrap_or(held).clamp(first, held);
         self.document.lines.splice(first..last, lines);
+        // Neovim reports deleting every line as leaving none, but a buffer
+        // always keeps one empty line.
+        if self.document.lines.is_empty() {
+            self.document.lines.push(Vec::new());
+        }
         self.compare();
     }
 

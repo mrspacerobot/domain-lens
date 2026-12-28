@@ -4,6 +4,12 @@ local api = vim.api
 local Controls = DomainLens
 
 local select_all = '<Esc>gg0vG$<C-g>'
+-- With nothing copied, pasting must not delete the selection.
+local function paste_over_selection()
+  if vim.fn.getreg('+') == '' then return '' end
+  return '<C-g>"_c<C-r><C-o>+'
+end
+
 local standard_maps = {
   { 'i', '<C-v>', '<C-r><C-o>+' },
   { 'i', '<C-z>', '<Cmd>undo<CR>' },
@@ -20,7 +26,7 @@ local standard_maps = {
   { 's', '<C-a>', '<Esc>' .. select_all },
   { 's', '<C-c>', '<C-g>"+ygv<C-g>' },
   { 's', '<C-x>', '<C-g>"+c' },
-  { 's', '<C-v>', '<C-g>"_c<C-r><C-o>+' },
+  { 's', '<C-v>', paste_over_selection },
   { 's', '<BS>', '<C-g>"_c' },
   { 's', '<Del>', '<C-g>"_c' },
   { 's', '<C-z>', '<Esc><Cmd>undo<CR>' },
@@ -79,7 +85,9 @@ function Controls.set(kind)
   standard = wanted
   if standard then
     set_options(standard_options)
-    each_standard_map(function(mode, key, to) vim.keymap.set(mode, key, to, { silent = true }) end)
+    each_standard_map(function(mode, key, to)
+      vim.keymap.set(mode, key, to, { silent = true, expr = type(to) == 'function' })
+    end)
     vim.cmd('startinsert')
   else
     each_standard_map(function(mode, key) pcall(vim.keymap.del, mode, key) end)
