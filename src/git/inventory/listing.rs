@@ -13,6 +13,10 @@ use crate::model::review::{CommitId, FileMode};
 /// and at most this many candidates are compared by content.
 const RENAME_OPTIONS: [&str; 4] = ["-M50%", "-l7000", "--name-status", "-z"];
 const NAMES_ONLY: [&str; 3] = ["--no-renames", "--name-status", "-z"];
+/// Comparisons with the working tree must not look inside submodules: Git runs
+/// `status` there without checking who owns them. Every registered one is
+/// inspected separately.
+const NOT_INTO_SUBMODULES: &str = "--ignore-submodules=all";
 /// Without this, `git add --intent-to-add` reads as a staged empty file.
 const INTENT_IS_INVISIBLE: &str = "--ita-invisible-in-index";
 
@@ -80,16 +84,18 @@ impl Listing {
         paths
     }
 
-    /// Always inspected: Git's own check for changes inside one follows the
-    /// settings of that repository, which can hide untracked files.
+    /// Always inspected: the comparisons with the working tree skip them.
     fn submodules(&self) -> impl Iterator<Item = Vec<u8>> {
-        let is_submodule = |entry: &IndexReading| {
-            matches!(entry, IndexReading::Staged(Reading::Blob(stored))
-                if stored.mode == FileMode::Submodule)
+        let is_submodule = |reading: &Reading| {
+            let mode = reading.stored().map(|stored| stored.mode);
+            mode == Some(FileMode::Submodule)
         };
         let entries = self.index.iter();
         entries
-            .filter(move |(_, entry)| is_submodule(entry))
+            .filter(move |(_, entry)| match entry {
+                IndexReading::Staged(reading) => is_submodule(reading),
+                IndexReading::Conflicted(sides) => sides.iter().flatten().any(is_submodule),
+            })
             .map(|(path, _)| path.clone())
     }
 
@@ -202,7 +208,8 @@ fn find_intent_to_add(
 /// reach, such as below an unreadable directory, with only a message. Both give
 /// `None`.
 fn unstaged(git: &Git) -> Result<Option<Paths>, InventoryError> {
-    let output = git.run_diff(DiffCommand::DiffFiles, &NAMES_ONLY)?;
+    let arguments = [&NAMES_ONLY[..], &[NOT_INTO_SUBMODULES]].concat();
+    let output = git.run_diff(DiffCommand::DiffFiles, &arguments)?;
     if !output.status.success() || has_errors(&output) {
         return Ok(None);
     }
@@ -246,7 +253,8 @@ fn find_renames(
     let in_index = compare(git, DiffCommand::DiffIndex, &cached, &[base])?;
     listing.renames.index = renames(in_index, "the index", warnings)?;
 
-    let in_worktree = compare(git, DiffCommand::DiffIndex, &[], &[base])?;
+    let options = [NOT_INTO_SUBMODULES];
+    let in_worktree = compare(git, DiffCommand::DiffIndex, &options, &[base])?;
     listing.renames.worktree = renames(in_worktree, "the working tree", warnings)?;
     Ok(())
 }

@@ -11,7 +11,7 @@ use super::error::InventoryError;
 use super::listing::Listing;
 use super::records::Stored;
 use super::staging;
-use crate::git::Git;
+use crate::git::{Git, GitOutput};
 use crate::model::review::FileMode;
 
 /// Appended to a submodule's commit when its own files have changes, as Git
@@ -29,6 +29,41 @@ struct Scan<'a> {
     listing: &'a Listing,
     found: BTreeMap<Vec<u8>, Reading>,
     unrecorded: Vec<Unrecorded>,
+}
+
+/// The commit checked out in the repository at the runner's directory.
+fn checked_out(git: &Git) -> Result<Result<String, String>, InventoryError> {
+    let output = git.run(&["rev-parse", "--show-prefix", "HEAD"])?;
+    if !output.status.success() {
+        return Ok(Err(cannot_read(&output)));
+    }
+    // An empty first line is an empty prefix. Anything else means Git passed
+    // over a broken `.git` and found the repository around it.
+    match output.stdout.strip_prefix(b"\n") {
+        Some(oid) => Ok(Ok(String::from_utf8_lossy(oid).trim_end().to_owned())),
+        None => Ok(Err(
+            "cannot read the repository: its .git is not valid".to_owned()
+        )),
+    }
+}
+
+fn has_local_changes(git: &Git) -> Result<Result<bool, String>, InventoryError> {
+    let arguments = [
+        "status",
+        "--porcelain",
+        "-z",
+        "--untracked-files=normal",
+        "--ignore-submodules=none",
+    ];
+    let output = git.run(&arguments)?;
+    if !output.status.success() {
+        return Ok(Err(cannot_read(&output)));
+    }
+    Ok(Ok(!output.stdout.is_empty()))
+}
+
+fn cannot_read(output: &GitOutput) -> String {
+    format!("cannot read the repository: {}", output.stderr_text())
 }
 
 /// Paths that are absent on disk have no reading in the result.
@@ -54,9 +89,12 @@ impl Scan<'_> {
         let reading = match probe(self.git.dir(), &path) {
             Ok(Kind::File) => return self.visit_file(path),
             Ok(Kind::Symlink) => return self.visit_symlink(path),
-            Ok(Kind::Repository) => Some(self.submodule(&path)?),
+            Ok(Kind::Repository) => Some(self.repository(&path)?),
             // A submodule that was never checked out is an ordinary directory.
-            Ok(Kind::Directory) if self.is_submodule(&path) => self.as_indexed(&path),
+            Ok(Kind::Directory) if self.submodule_entry(&path).is_some() => {
+                let entry = self.submodule_entry(&path).cloned();
+                entry.map(Reading::Blob)
+            }
             // Git does not check out a skip-worktree file; that is no deletion.
             Ok(Kind::Absent) if self.listing.skip_worktree.contains(&path) => {
                 self.as_indexed(&path)
@@ -116,7 +154,9 @@ impl Scan<'_> {
         if flagged || unstaged.contains(path) {
             return None;
         }
+        // Submodules are left out of that comparison, so it says nothing here.
         self.indexed(path)
+            .filter(|stored| stored.mode != FileMode::Submodule)
     }
 
     fn indexed(&self, path: &[u8]) -> Option<&Stored> {
@@ -131,36 +171,37 @@ impl Scan<'_> {
         Some(Reading::Blob(stored))
     }
 
-    fn is_submodule(&self, path: &[u8]) -> bool {
-        self.indexed(path)
-            .is_some_and(|stored| stored.mode == FileMode::Submodule)
+    /// The submodule the index registers here. In a conflict ours stands for
+    /// it, or theirs where ours is something else.
+    fn submodule_entry(&self, path: &[u8]) -> Option<&Stored> {
+        let readings = match self.listing.index.get(path)? {
+            IndexReading::Staged(reading) => [Some(reading), None],
+            IndexReading::Conflicted([_, ours, theirs]) => [ours.as_ref(), theirs.as_ref()],
+        };
+        let mut stored = readings.into_iter().flatten().filter_map(Reading::stored);
+        stored.find(|stored| stored.mode == FileMode::Submodule)
     }
 
     /// A submodule or a repository nested in the worktree is recorded by the
     /// commit it has checked out.
-    fn submodule(&self, path: &[u8]) -> Result<Reading, InventoryError> {
+    ///
+    /// Only a registered submodule is asked about local changes. `git status`
+    /// runs the filter programs a repository's configuration names, so it must
+    /// not run in one that merely happens to be in the worktree, such as an
+    /// unpacked archive.
+    fn repository(&self, path: &[u8]) -> Result<Reading, InventoryError> {
+        // Git finds the repository itself, so that it checks who owns it.
         let git = self.git.at(absolute(self.git.dir(), path));
-        // Naming the directory keeps Git from finding the outer repository.
-        let head = git.run(&["--git-dir=.git", "rev-parse", "--verify", "HEAD"])?;
-        let status = [
-            "--git-dir=.git",
-            "--work-tree=.",
-            "status",
-            "--porcelain",
-            "-z",
-            "--untracked-files=normal",
-            "--ignore-submodules=none",
-        ];
-        let status = git.run(&status)?;
-        for output in [&head, &status] {
-            if !output.status.success() {
-                let reason = format!("cannot read the repository: {}", output.stderr_text());
-                return Ok(unreadable(reason));
+        let mut oid = match checked_out(&git)? {
+            Ok(oid) => oid,
+            Err(reason) => return Ok(unreadable(reason)),
+        };
+        if self.submodule_entry(path).is_some() {
+            match has_local_changes(&git)? {
+                Ok(true) => oid.push_str(DIRTY_SUFFIX),
+                Ok(false) => {}
+                Err(reason) => return Ok(unreadable(reason)),
             }
-        }
-        let mut oid = String::from_utf8_lossy(&head.stdout).trim_end().to_owned();
-        if !status.stdout.is_empty() {
-            oid.push_str(DIRTY_SUFFIX);
         }
         let mode = FileMode::Submodule;
         Ok(Reading::Disk(Stored { oid, mode }, Content::Text))

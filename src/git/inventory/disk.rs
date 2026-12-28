@@ -35,11 +35,18 @@ fn kind(path: &Path, metadata: &Metadata) -> std::io::Result<Kind> {
         Ok(Kind::File)
     } else if !file_type.is_dir() {
         Err(std::io::Error::other("not a file, symlink or directory"))
-    } else if path.join(".git").symlink_metadata().is_ok() {
-        Ok(Kind::Repository)
     } else {
-        Ok(Kind::Directory)
+        directory(path)
     }
+}
+
+/// Only a missing `.git` makes it an ordinary directory. One that cannot be
+/// entered may be a repository, so that is an error.
+fn directory(path: &Path) -> std::io::Result<Kind> {
+    Ok(match metadata(&path.join(".git"))? {
+        Some(_) => Kind::Repository,
+        None => Kind::Directory,
+    })
 }
 
 fn parents_are_directories(root: &Path, path: &Path) -> std::io::Result<bool> {

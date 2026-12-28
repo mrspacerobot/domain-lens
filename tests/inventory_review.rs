@@ -3,14 +3,75 @@
 mod support;
 
 use std::fs;
+use std::io::Write;
+use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
 
 use domain_lens::git::{Inventory, Label, NetChange};
 use support::repo::{Repo, only, path};
+use support::{git, init, isolate};
 
 fn entry_of<'a>(inventory: &'a Inventory, name: &str) -> &'a domain_lens::git::Entry {
     let found = inventory.entries.iter().find(|entry| path(entry) == name);
     found.unwrap_or_else(|| panic!("{name} is not listed"))
+}
+
+/// A nested repository whose configuration runs a program when Git looks at
+/// its files. Returns the file that program creates.
+fn plant_filter(repo: &Repo, dir: &Path) -> PathBuf {
+    let marker = repo.temp.path().join("filter-ran");
+    let command = format!("touch '{}'; cat", marker.display());
+    git(dir, &["config", "filter.planted.clean", &command]);
+    fs::write(dir.join(".git/info/attributes"), "* filter=planted\n").unwrap();
+    let file = fs::File::options()
+        .append(true)
+        .open(dir.join("inner.txt"))
+        .unwrap();
+    file.set_modified(std::time::SystemTime::UNIX_EPOCH)
+        .unwrap();
+    marker
+}
+
+fn nested(repo: &Repo, name: &str) -> PathBuf {
+    let dir = repo.dir.join(name);
+    init(&dir);
+    support::commit(&dir, "inner.txt", "inner\n");
+    dir
+}
+
+#[test]
+fn an_unregistered_nested_repository_runs_none_of_its_programs() {
+    let repo = Repo::new(&[("a.txt", "a\n")]);
+    let dir = nested(&repo, "unpacked");
+    let marker = plant_filter(&repo, &dir);
+
+    let inventory = repo.list();
+
+    assert!(!marker.exists());
+    assert_eq!(path(only(&inventory)), "unpacked");
+}
+
+/// Git's test switch makes every repository look like someone else's; only the
+/// outer one is declared safe.
+#[test]
+fn a_submodule_owned_by_someone_else_is_not_entered() {
+    let repo = Repo::new(&[("a.txt", "a\n")]);
+    let dir = nested(&repo, "module");
+    repo.commit(&[]);
+    let marker = plant_filter(&repo, &dir);
+    let config = repo.temp.path().join("global-config");
+    let safe = format!("[safe]\n\tdirectory = {}\n", repo.dir.display());
+    fs::write(&config, safe).unwrap();
+    let git = support::runner(&repo.dir)
+        .env("GIT_CONFIG_GLOBAL", &config)
+        .env("GIT_TEST_ASSUME_DIFFERENT_OWNER", "1");
+
+    let inventory = repo.list_with(&git, &repo.head());
+
+    assert!(!marker.exists());
+    let reasons = only(&inventory).unreadable_reasons();
+    assert!(reasons[0].contains("dubious ownership"), "{reasons:?}");
 }
 
 #[test]
@@ -26,6 +87,67 @@ fn an_untouched_crlf_file_is_not_reported_as_unstaged() {
     let entry = only(&inventory);
     assert_eq!(entry.labels(), [Label::Modified, Label::Committed]);
     assert_eq!(entry.net(), NetChange::Differs);
+}
+
+#[test]
+fn a_conflicted_submodule_that_was_never_checked_out_is_not_deleted() {
+    let repo = Repo::new(&[("a.txt", "a\n")]);
+    let ids: Vec<String> = ["one\n", "two\n", "three\n"]
+        .iter()
+        .map(|content| {
+            repo.commit(&[("a.txt", content)]);
+            repo.git(&["rev-parse", "HEAD"])
+        })
+        .collect();
+    let gitlink = |id: &str| format!("160000,{id},module");
+    repo.git(&["update-index", "--add", "--cacheinfo", &gitlink(&ids[0])]);
+    repo.commit_index("module");
+    fs::create_dir(repo.dir.join("module")).unwrap();
+    let stages: String = ids
+        .iter()
+        .zip(1..)
+        .map(|(id, stage)| format!("160000 {id} {stage}\tmodule\n"))
+        .collect();
+    let mut command = Command::new("git");
+    command.current_dir(&repo.dir).stdin(Stdio::piped());
+    let mut child = isolate(command.args(["update-index", "--index-info"]))
+        .spawn()
+        .unwrap();
+    let removal = format!("0 {} 0\tmodule\n{stages}", "0".repeat(40));
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(removal.as_bytes())
+        .unwrap();
+    assert!(child.wait().unwrap().success());
+
+    let inventory = repo.list();
+
+    let labels = only(&inventory).labels();
+    assert!(labels.contains(&Label::Conflicted), "{labels:?}");
+    assert!(!labels.contains(&Label::Deleted), "{labels:?}");
+}
+
+#[test]
+fn a_submodule_that_cannot_be_entered_stays_listed() {
+    let repo = Repo::new(&[("a.txt", "a\n")]);
+    let dir = nested(&repo, "module");
+    repo.commit(&[]);
+    fs::set_permissions(&dir, fs::Permissions::from_mode(0o000)).unwrap();
+    assert!(
+        fs::read_dir(&dir).is_err(),
+        "run the tests as an ordinary user"
+    );
+
+    let inventory = repo.list();
+
+    fs::set_permissions(&dir, fs::Permissions::from_mode(0o755)).unwrap();
+    assert!(
+        entry_of(&inventory, "module")
+            .labels()
+            .contains(&Label::Unreadable)
+    );
 }
 
 /// A repository where `*.f` files go through a filter named `probe`.
@@ -150,4 +272,18 @@ fn snapshot(dir: &Path) -> Vec<(PathBuf, Vec<u8>)> {
     }
     files.sort();
     files
+}
+
+#[test]
+fn a_directory_with_a_broken_git_directory_is_not_read_as_the_outer_one() {
+    let repo = Repo::new(&[("a.txt", "a\n")]);
+    let dir = nested(&repo, "module");
+    repo.commit(&[]);
+    fs::remove_dir_all(dir.join(".git")).unwrap();
+    fs::create_dir(dir.join(".git")).unwrap();
+
+    let inventory = repo.list();
+
+    let reasons = entry_of(&inventory, "module").unreadable_reasons();
+    assert!(reasons[0].contains("not valid"), "{reasons:?}");
 }
