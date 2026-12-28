@@ -1,0 +1,2 @@
+# A unified diff needs its trailing spaces.
+fork-trial.patch -whitespace

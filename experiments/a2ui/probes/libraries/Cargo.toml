@@ -1,0 +1,19 @@
+# The same surfaces fed to other published A2UI 1.0 libraries. Its own
+# workspace: each library brings its own JSON Schema engine.
+[workspace]
+
+[package]
+name = "a2ui-library-probes"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+a2ui-engine = "=0.1.0"
+a2ui-prototype = { path = "../.." }
+a2ui-rs = "=0.5.0"
+a2ui-runtime = "=0.5.2"
+ag-ui-a2ui = "=1.0.0"
+agent86-ui = "=1.5.0"
+rho-a2ui = "=0.3.0"
+serde_json = "1"
