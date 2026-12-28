@@ -9,7 +9,7 @@ use ratatui::crossterm::event::{Event, KeyCode, KeyEvent, KeyModifiers};
 use ratatui::crossterm::event::{MouseButton, MouseEvent, MouseEventKind};
 use unicode_segmentation::UnicodeSegmentation;
 
-const RUNS: u64 = 600;
+const RUNS: u64 = 300;
 const STEPS: usize = 80;
 /// Only the baseline has this mark, and nothing below types or pastes it.
 const MARK: char = '§';

@@ -57,7 +57,7 @@ three reasons:
    add that row without a fork. Its gutter is one number column with no
    marker, also not configurable.
 2. **It would not take most of the work away.** We estimate 200 to 300 of the
-   experiment's roughly 1,600 non-blank, non-comment source lines. We would
+   experiment's roughly 1,650 non-blank, non-comment source lines. We would
    still own key handling, Vim, clipboard, paste, paging, newline handling,
    the gutter and click correction. This is an estimate: only the gutter and
    the edit primitives were tried.
@@ -75,7 +75,7 @@ crate would have given us.
 
 **As an edit model only** (text, cursor, selection, undo, with our projection
 and renderer on top), neither library is worth it. Our model is `buffer.rs`
-and `history.rs`, 195 non-blank, non-comment lines. After the adapter each one
+and `history.rs`, 204 non-blank, non-comment lines. After the adapter each one
 needs, we estimate a net saving of 50 to 150 lines.
 
 | Model | Would cost |
@@ -83,39 +83,57 @@ needs, we estimate a net saving of 50 to 150 lines.
 | `ratatui-textarea` | Text becomes a list of lines, so we handle CRLF and the final newline around it. The cursor counts characters and can split a combining character. No way to group edits: replacing a selection is two undo steps, and a Vim insert session cannot be one. Setting the cursor takes 16-bit line and column numbers. |
 | `ratatui-code-editor` (`Code`) | Edits are exact and can be grouped, but it brings 16 Tree-sitter grammars and a system clipboard library to replace about 60 lines of history. The underlying `ropey` crate would do the same without them. |
 
-## The review of our own editor
+## The reviews of our own editor
 
-An independent code review of the experiment found **12 defects in about 1,800
-lines, and most of them lose or change source**. That is as serious as the
-Edtui faults above, and it happened although the experiment's tests passed. For
-example, Ctrl+A then Ctrl+V with an empty clipboard erased the file, and Ctrl+D
-in Vim visual mode deleted the selection. Anyone confirming this decision
-should assume that more remain.
+**21 defects have been found in our editor so far, about 2,100 lines of source,
+and most of them lose or change source.** The experiment's own tests passed
+before every round. That is as serious as the Edtui faults above.
 
-All twelve are fixed (`74ed4b3`), each with a test that failed first, in
-`tests/review.rs` and the terminal pass. Fixing the first one turned up a
-thirteenth: Vim visual `p` replaced one character more than was highlighted.
-The fixes themselves have not had an independent review.
-
-It does not make a library the better choice, because of where the defects are:
-
-| Findings | Code | Would a library take it over? |
+| Round | Found | Examples |
 |---|---|---|
-| 8: collapsed selection blocks Backspace | Edit model | **Yes**; `ratatui-code-editor` handles this case (tested) |
-| 1: empty paste erases the selection | Paste handling | No. Its paste action guards this; the insert an adapter would use for bracketed paste does not (tested) |
-| 3, 6, 10, 11: Vim commands | Vim | No; neither library has Vim |
-| 2, 4, 5: quit guard, pending command, paging in Vim | App and key routing | No |
-| 9: PageDown moves up | Paging | No; `ratatui-code-editor` has none |
-| 7: hangup spins and leaves the copy | Terminal handling | No |
-| 12: drag from another pane selects | Mouse routing | No; `ratatui-code-editor` has the same fault (tested) |
+| First independent review | 12 | Ctrl+A, then Ctrl+V with an empty clipboard, erased the file |
+| While fixing it | 1 | Vim visual `p` replaced one character too many |
+| Second independent review, of those fixes | 6 | `w` on the last word jumped back, so `wx` deleted the wrong character |
+| Randomized test, written after the second review | 2 | The cursor could rest where Vim forbids, after a paste, a Shift+click or paging |
 
-So a library-backed edit model would have avoided one of the twelve. Finding 7
-matters for either choice: Crossterm 0.29 never returns from `event::poll` once
-the terminal has hung up, so the application needs its own watch on the
-terminal (`hangup.rs`). What the
-review does argue for is less hand-written behaviour, above all less Vim: each
-command DL-06 adds is another chance to alter source. It also argues for
-independent review of DL-04 to DL-06, not only tests by the author.
+The fixes caused some of what came next. Of the second review's six, four were
+introduced by fixes for the first (`w`, PageDown keeping a selection, and both
+faults in the new hangup watcher) and two were earlier fixes that did not go far
+enough (paste in Vim, the pending key). All 21 are fixed, each with a test that
+failed first. The last round of fixes (`d62ea76`) has had no independent review.
+
+Where they were:
+
+| Area | First round (13) | Second review (6) | Randomized test (2) |
+|---|---|---|---|
+| Vim commands and Vim's cursor and key rules | 7 | 3: `w` past the end, paste, pending key | 2 |
+| Code shared with standard controls | 6 | 3: paging selection, terminal restore, save against cleanup | 0 |
+
+**A library would have avoided one of the 21**: the collapsed selection that
+blocked Backspace, in the edit model (`ratatui-code-editor` handles it, tested).
+It would have avoided none of the second review's six or the randomized test's
+two. Neither library has Vim, paging, a save path or terminal handling. Run
+against `ratatui-code-editor`, an empty insert erases a selection and a drag
+from another pane selects, as ours did (both tested).
+
+**The recommendation against a library stands**, because the defects are mostly
+in code we would write either way. What changes is the price of writing it, and
+the advice on Vim:
+
+- **Vim is the largest source of defects: 12 of 21**, from about 20 commands.
+  Ship standard controls first, and add Vim in DL-06 only for keys the developer
+  names as needed. If broad Vim is a requirement, budget for it as the riskiest
+  part of the editor.
+- **Keep each rule in one place.** Vim's cursor position and the pending key
+  are now handled once, in `App::on_event`, so a new command cannot forget them.
+- **Carry `tests/random.rs` into DL-05 and DL-06** and have the code reviewed
+  independently. The test checks invariants, not intent: it cannot tell that
+  `w` landed on the wrong valid character.
+
+Two findings matter for any editor on this stack. Crossterm 0.29 never returns
+from `event::poll` once the terminal has hung up, so the application needs its
+own watch (`hangup.rs`), and that watcher must restore the terminal and wait for
+a save in progress.
 
 ## Feature matrix
 
@@ -197,8 +215,8 @@ The three versions were current on 2026-12-28. Their published source was read.
 
 ## Cost and weaknesses of the replacement
 
-- **We maintain an editor.** About 2,000 lines of source in the experiment,
-  including the demo shell, and about 1,000 of its own tests. Bugs in it can damage
+- **We maintain an editor.** About 2,100 lines of source in the experiment,
+  including the demo shell, and about 1,400 of its own tests. Bugs in it can damage
   source, as the review above shows.
 - **Vim is thin.** Supported: `h j k l w b 0 $ G gg i a I A o O x dd yy p P v
   y d u Ctrl+R`, arrows, PageUp/PageDown. Not supported: counts, `c`, `e`, `D`,
@@ -232,7 +250,8 @@ The three versions were current on 2026-12-28. Their published source was read.
 9. Restore the terminal on return, error, panic and signal, and end when the
    terminal hangs up.
 10. Ignore Ctrl and Alt letters as Vim commands, and drop a half-typed command
-    on any other event.
+    on any other event except pointer movement and key releases.
+11. Apply Vim's cursor rules after every event, not in each command.
 
 ## Conventions the projection fixes
 

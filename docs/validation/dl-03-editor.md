@@ -4,10 +4,9 @@ Date: 2026-12-28. Decision: [editor.md](../decisions/editor.md), proposed.
 
 ## Tested revision
 
-Code: `74ed4b3` on `issue-3-inline-editor`, which includes the merge of the
-reviewed DL-02 contracts (`4d24898`). The working tree was clean when the
-commands below ran; the commit that adds these results changes only
-documentation.
+Code: `d62ea76` on `issue-3-inline-editor`, which includes the merge of the
+reviewed DL-02 contracts (`4d24898`, `e857a63`). The commit that adds these results also lowers the
+randomized test from 600 runs to 300 and otherwise changes documentation.
 
 Linux 7.4.0-6-cachyos, rustc and cargo 1.100.1.
 
@@ -30,10 +29,10 @@ In `experiments/inline-editor/`:
 | Command | Result |
 |---|---|
 | `cargo fmt --check` | pass |
-| `env -u WAYLAND_DISPLAY -u DISPLAY cargo test --locked` | pass, 105 tests (36 record other crates: 11 Edtui, 17 ratatui-code-editor, 8 ratatui-textarea) |
+| `env -u WAYLAND_DISPLAY -u DISPLAY cargo test --locked` | pass, 116 tests (36 record other crates: 11 Edtui, 17 ratatui-code-editor, 8 ratatui-textarea) |
 | `cargo clippy --locked --all-targets -- -D warnings` | pass |
 | `cargo build --locked` | pass |
-| `python3 -I pty/pty_pass.py target/debug/inline-editor <scratch dir>` | pass, 49 checks, 0 failures |
+| `python3 -I pty/pty_pass.py target/debug/inline-editor <scratch dir>` | pass, 54 checks, 0 failures |
 
 The last row is a **pseudo-terminal pass**: the real binary on a pty, driven by
 a script that sends xterm key and SGR mouse sequences. No terminal emulator
@@ -91,6 +90,39 @@ Vim keeps an extra empty line, and ours returns the file byte for byte.
 
 Findings 1, 8 and 12 were also run against `ratatui-code-editor`
 (`tests/code_editor_findings.rs`, `review_…`).
+
+### Second review
+
+It reported six defects in the fixes above. All were reproduced first.
+
+| Finding | Area | Test |
+|---|---|---|
+| 1 `w` and other motions past the last line | Vim | `s1_…` |
+| 2 PageDown kept a selection | Shared | `s2_…` (two) |
+| 3 terminal paste past the end in Vim | Vim rule, paste code | `s3_…` |
+| 4 pending key kept across clicks and resize | Vim rule, app routing | `s4_…` (two) |
+| 5 watcher left the alternate screen and mouse on | Shared | pty pass, `--stall` |
+| 6 cleanup left `save.tmp` behind | Shared | `s6_…` (two) |
+
+### Randomized test
+
+`tests/random.rs` sends 80 random keys, pastes, clicks and page moves per run to
+small sources in both modes, with a fixed seed. After every event it checks the
+cursor and selection are on grapheme boundaries, Vim's cursor rules, that undoing
+and redoing everything gives the original and current bytes, and that no baseline
+text reached the source.
+
+Run against the code before the second round of fixes (600 runs), 85 runs failed,
+all on where Vim's cursor rested:
+
+| First failure in the run | Runs | Status |
+|---|---|---|
+| Normal mode past a line's last character after a paste, such as onto an empty line | 49 | New, `t1_…` |
+| After the final newline, by paste | 21 | Review finding 3 |
+| Visual mode on that row, by Shift+click or PageDown | 15 | New, `t2_…` |
+
+It found no boundary, undo or baseline fault. After the fixes it passed, also in
+a one-off run of 40,000 runs of 120 events.
 
 ## Evidence per acceptance criterion
 
@@ -163,7 +195,9 @@ off mouse capture and bracketed paste, and showed the cursor.
   capture on, terminal selection usually needs Shift.
 - Kitty keyboard protocol, tmux, SSH, non-UTF-8 locales, other platforms.
 - Files over 50,000 lines, very long single lines, memory use.
-- The fixes for the review findings have not been reviewed independently.
+- The fixes for the second review and the randomized test have not been reviewed
+  independently.
+- A save that hangs (a stuck file system) would also hang the watcher.
 - A real terminal window being closed; only the pty master was closed.
 
 ## Manual checklist (a few minutes)
