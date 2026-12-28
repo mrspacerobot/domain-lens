@@ -6,7 +6,9 @@ use domain_lens::model::review::{InventoryPath, UnrepresentableReason};
 use super::report::printable;
 
 pub fn render(inventory: &Inventory) -> String {
-    let mut text = format!("{:<12}{}\n", "Changes:", summary(inventory.entries.len()));
+    let count = inventory.entries.len();
+    let complete = inventory.warnings.is_empty();
+    let mut text = format!("{:<12}{}\n", "Changes:", summary(count, complete));
     for entry in &inventory.entries {
         text.push_str(&file_lines(entry));
     }
@@ -16,8 +18,11 @@ pub fn render(inventory: &Inventory) -> String {
     text
 }
 
-fn summary(count: usize) -> String {
+fn summary(count: usize, complete: bool) -> String {
     match count {
+        0 if !complete => {
+            "no changes found in inspected paths. The scan was incomplete.".to_owned()
+        }
         0 => "none; HEAD, the index and the working tree match the base".to_owned(),
         1 => "1 file".to_owned(),
         _ => format!("{count} files"),

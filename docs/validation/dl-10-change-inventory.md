@@ -138,6 +138,7 @@ Reviewed `a51d5ac..5afd3b3`, including `8a93869`, then ran the full checks on th
 |---|---|
 | A file ignored after it was renamed or removed could reappear at its old path and obscure a real deletion. | Read ordinary working files that Git lists in the index, intent-to-add entries, or non-ignored untracked files. `ignored_replacements_do_not_reappear_at_renamed_or_deleted_paths` covers the rename and deletion. `an_ignored_former_submodule_still_needs_to_be_reported_as_unreadable` preserves the former-submodule report. |
 | An optional filter could report an error while Git exited successfully with a rename based on raw bytes. | Report the failed comparison and keep both paths. `an_optional_clean_filter_error_prevents_a_worktree_rename_pairing` covers the reported error, unreadable new path, and retained deletion. |
+| An unreadable untracked directory could produce an empty inventory plus an incorrect clean-worktree summary. | An empty inventory with warnings states that the scan was incomplete. The CLI regression checks a verified clean fixture and then hides its only untracked file in an unreadable directory. |
 
 ## Commands and results
 

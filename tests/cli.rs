@@ -1,6 +1,7 @@
 mod support;
 
 use std::fs;
+use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
 
@@ -89,6 +90,29 @@ fn failure(output: &Output) -> String {
     assert_eq!(output.status.code(), Some(1));
     assert!(output.stdout.is_empty());
     String::from_utf8_lossy(&output.stderr).into_owned()
+}
+
+#[test]
+fn an_empty_inventory_warns_when_untracked_paths_could_not_be_inspected() {
+    let fixture = Fixture::new();
+    let arguments = ["--target", "HEAD"];
+    let checked = stdout(&fixture.run(&arguments));
+    assert!(checked.contains("the working tree match the base"));
+
+    let untracked = fixture.repo.join("unreadable");
+    fs::create_dir(&untracked).unwrap();
+    fs::write(untracked.join("untracked.txt"), b"content").unwrap();
+    fs::set_permissions(&untracked, fs::Permissions::from_mode(0o000)).unwrap();
+    let output = fixture.run(&arguments);
+    fs::set_permissions(&untracked, fs::Permissions::from_mode(0o700)).unwrap();
+
+    let text = stdout(&output);
+    assert!(
+        text.contains("no changes found in inspected paths. The scan was incomplete."),
+        "{text}"
+    );
+    assert!(text.contains("untracked files may be missing"), "{text}");
+    assert!(!text.contains("the working tree match the base"), "{text}");
 }
 
 #[test]
