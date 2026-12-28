@@ -1,8 +1,9 @@
 //! Which repository and worktree a directory belongs to, and the commits that
 //! a review compares.
 
-use std::ffi::OsString;
+use std::ffi::{OsStr, OsString};
 use std::fmt::{Display, Formatter};
+use std::io::ErrorKind;
 use std::path::PathBuf;
 
 use super::head::settled_head;
@@ -121,9 +122,22 @@ pub fn merge_base(
     }
 }
 
-/// Whether the repository still has this commit.
+/// Whether the repository still has this commit. An object that is there but
+/// cannot be read as a commit is an error.
+///
+/// Git reports some unreadable storage, such as a pack or an object directory
+/// without read permission, in the same silent way as an absent object, so
+/// those read as `false`.
 pub fn commit_exists(git: &Git, commit: &CommitId) -> Result<bool, ContextError> {
-    Ok(verify_commit(git, commit.as_str())?.status.success())
+    let output = git.run(&["cat-file", "-e", commit.as_str()])?;
+    match output.status.code() {
+        Some(0) => {
+            verify_commit(git, commit.as_str())?.into_success()?;
+            Ok(true)
+        }
+        Some(1) if output.stderr.is_empty() => Ok(false),
+        _ => Err(output.into_error().into()),
+    }
 }
 
 /// Whether `ancestor` is reachable from `descendant`. Both must exist.
@@ -195,11 +209,47 @@ fn branch_head(git: &Git, reference: &[u8]) -> Result<(BranchState, CommitId), C
     let branch = named_branch(reference)?;
     let output = verify_commit(git, &String::from_utf8_lossy(reference))?;
     match &branch {
-        BranchState::Named { name } if !output.status.success() => Err(ContextError::UnbornHead {
-            branch: name.as_str().to_owned(),
-        }),
+        BranchState::Named { name } if !output.status.success() && !exists(git, reference)? => {
+            Err(ContextError::UnbornHead {
+                branch: name.as_str().to_owned(),
+            })
+        }
         _ => Ok((branch, commit_id(&output.into_success()?.stdout)?)),
     }
+}
+
+/// Whether there is a ref, even one that cannot be resolved to a commit.
+///
+/// Git says nothing about a loose ref file it may not read, so the file itself
+/// is looked for as well.
+fn exists(git: &Git, reference: &[u8]) -> Result<bool, ContextError> {
+    let name = os_string(reference);
+    let arguments: [&OsStr; 5] = [
+        "rev-parse".as_ref(),
+        "--verify".as_ref(),
+        "--quiet".as_ref(),
+        "--end-of-options".as_ref(),
+        &name,
+    ];
+    let output = git.run(&arguments)?;
+    let silent = output.status.code() == Some(1) && output.stderr.is_empty();
+    Ok(!silent || has_ref_file(git, &name)?)
+}
+
+fn has_ref_file(git: &Git, name: &OsStr) -> Result<bool, ContextError> {
+    let arguments: [&OsStr; 4] = [
+        "rev-parse".as_ref(),
+        "--path-format=absolute".as_ref(),
+        "--git-path".as_ref(),
+        name,
+    ];
+    let output = git.run(&arguments)?.into_success()?;
+    let path = PathBuf::from(os_string(line(&output.stdout)));
+    Ok(match path.symlink_metadata() {
+        // A directory there holds other branches, such as `name/more`.
+        Ok(metadata) => !metadata.is_dir(),
+        Err(error) => error.kind() != ErrorKind::NotFound,
+    })
 }
 
 fn detached_head(git: &Git) -> Result<CommitId, ContextError> {
