@@ -11,9 +11,11 @@ Can one view show the editable current source with read-only deleted baseline
 lines in between, where deleted text can never enter the buffer, the selection,
 the clipboard, undo history or the saved file?
 
-Yes, shown with a small widget of our own. Edtui 0.11.11 cannot do it cleanly.
+Yes. A small widget of our own does it, and so does an existing crate,
+`ratatui-code-editor`, with the limits described below. Edtui 0.11.11 cannot do
+it cleanly.
 
-## Recommendation: replace Edtui
+## Recommendation: replace Edtui with our own widget
 
 Keep Ratatui and Crossterm. Build the editor in this repository as three parts:
 an editing model over one exact `String`, a projection that decides which rows
@@ -40,6 +42,46 @@ Three observations decide it. Each is a passing test in
 
 What Edtui would still have given us is its Vim mode, which is much larger than
 ours. That is the real price of this recommendation.
+
+### Why not one of the other libraries
+
+**This is a closer call than the Edtui one.** `ratatui-code-editor` already
+draws deleted baseline lines inside an editable view, and brings syntax
+highlighting. Unlike Edtui, every behaviour we found that alters source is in
+code an adapter can simply not call. We still recommend our own widget, for
+three reasons:
+
+1. **Its rows are closed.** The row type is private: current line, deleted line
+   or fold marker. SPEC section 2 puts a review flag's reason beside its line,
+   and the code mockup draws it as a row between lines (DL-40). We could not
+   add that row without a fork. Its gutter is one number column with no
+   marker, also not configurable.
+2. **It would not take most of the work away.** We estimate 200 to 300 of the
+   experiment's roughly 1,460 non-blank, non-comment source lines. We would
+   still own key handling, Vim, clipboard, paste, paging, newline handling,
+   the gutter and click correction. This is an estimate: only the gutter and
+   the edit primitives were tried.
+3. **The workarounds are delicate.** Our gutter would have to be painted over
+   its output from our own comparison, matching its private row order. It also
+   splits lines at form feed, lone `\r` and U+2028, where our projection does
+   not, so those files would need special handling. CRLF files would have to be
+   converted to LF in memory, which mixed line endings do not survive.
+
+**Choose `ratatui-code-editor` instead if** syntax highlighting, code folding
+and collapsed unchanged sections matter more than inline flag rows and exact
+control of the gutter, or if its maintainer accepts hooks for custom rows and
+gutter. Our recommendation leaves highlighting for DL-05 to build, which this
+crate would have given us.
+
+**As an edit model only** (text, cursor, selection, undo, with our projection
+and renderer on top), neither library is worth it. Our model is `buffer.rs`
+and `history.rs`, 184 non-blank, non-comment lines. After the adapter each one
+needs, we estimate a net saving of 50 to 150 lines.
+
+| Model | Would cost |
+|---|---|
+| `ratatui-textarea` | Text becomes a list of lines, so we handle CRLF and the final newline around it. The cursor counts characters and can split a combining character. No way to group edits: replacing a selection is two undo steps, and a Vim insert session cannot be one. Setting the cursor takes 16-bit line and column numbers. |
+| `ratatui-code-editor` (`Code`) | Edits are exact and can be grouped, but it brings 16 Tree-sitter grammars and a system clipboard library to replace about 60 lines of history. The underlying `ropey` crate would do the same without them. |
 
 ## Feature matrix
 
@@ -78,6 +120,8 @@ is the exact record.
 | unicode-width | 0.2.3 | MIT OR Apache-2.0 | Cell widths |
 | signal-hook | 0.3.18 | Apache-2.0/MIT | Clean up on signals |
 | edtui (tests only) | 0.11.11 | MIT | Evidence; compatible with ratatui 0.30.2 |
+| ratatui-code-editor (tests only) | 0.0.6 | MIT | Evidence |
+| ratatui-textarea (tests only) | 0.9.5 | MIT | Evidence |
 
 Edtui and Ratatui resolve to the same `ratatui-core`, so compatibility is not
 the problem. Every crate built for Linux in the experiment has a permissive
@@ -86,9 +130,35 @@ licence.
 Adopting this raises the minimum Rust version from the root's 1.85 to **1.88**
 (Ratatui 0.30.2). DL-04 should make that change deliberately.
 
-**Not evaluated:** `ratatui-textarea` 0.9.5, `tui-textarea` 0.7.0 and
-`ratatui-code-editor` 0.0.6. Only their registry metadata was looked at, so
-nothing is claimed about whether they could meet this need.
+## The other libraries
+
+The three versions were current on 2026-12-28. Their published source was read.
+"Tested" means a passing test in
+`experiments/inline-editor/tests/code_editor_findings.rs` or
+`textarea_findings.rs`; everything else is from the source.
+
+| Question | ratatui-textarea 0.9.5 | tui-textarea 0.7.0 | ratatui-code-editor 0.0.6 |
+|---|---|---|---|
+| Rows that are not in the buffer | No | No | Yes: deleted lines and fold markers only (tested) |
+| Two number columns, `+`/`-` | No; one number column | No; one number column | No; can be painted over its padding (tested) |
+| Scrolling | Widget; page and line calls | Widget; page and line calls | Widget; wheel only, no paging |
+| Mouse | Wheel; `screen_to_data` for our own clicks | Wheel only | Click, drag, double and triple click |
+| Redo after a new edit | Discarded (tested) | Discarded | Discarded (tested) |
+| Undo | Per key; 50 steps unless raised (tested) | Per key; 50 unless raised | Per key; 1,000 (tested); can group (tested) |
+| Bracketed paste | No handler; `insert_str` is exact but keeps a lone `\r` (tested) | No handler; same `insert_str` | No handler; `InsertText` is exact (tested) |
+| Clipboard paste | Internal yank buffer | Internal yank buffer | System clipboard; reindents and drops the final newline (tested without the clipboard) |
+| CRLF | End of line is after `\r`, so typing splits the ending (tested) | Same code shape; not tested | Same fault from a click; Enter writes bare `\n` (tested) |
+| Missing final newline | Kept if the app splits and joins itself (tested) | Same; not tested | Kept (tested); no label on screen |
+| Shift selection | Yes (tested) | Yes | Yes (tested) |
+| Ctrl+Z | Not bound; Ctrl+U (tested) | Not bound | Yes |
+| Other keys | Emacs-like; Ctrl+V pages down | Emacs-like | Unbound Ctrl+letter types the letter; Delete, Home, End, paging ignored (tested) |
+| Combining characters | Cursor splits them (tested) | Cursor splits them | Grapheme movement |
+| Vim | Not in the library; an example program | Not in the library; an example program | None |
+| Syntax highlighting | None | None | Tree-sitter, including Rust, Java, Python |
+| Works with ratatui 0.30.2 | Yes (tested) | **No**; built for 0.29 | Yes (tested) |
+| Licence | MIT | MIT | MIT |
+| Maintenance | Active; under the ratatui organisation; released 2026-11-28 | Last release 2024-10, last commit 2024-12 | One personal repository; six 0.0.x releases; last commit 2026-07 |
+| Extra weight | Small | Small | 16 grammars compiled from C; `arboard` cannot be turned off |
 
 ## Cost and weaknesses of the replacement
 
@@ -159,8 +229,14 @@ nothing is claimed about whether they could meet this need.
 The experiment is disposable. Move the parts above into the application with
 their tests, reviewed as new code.
 
-## If the developer would rather keep Edtui
+## If the developer would rather use a library
 
-It would mean: splice its off-screen render; write paste, standard controls,
+Use `ratatui-code-editor`, not Edtui. It would mean: pin the exact version;
+call its edit actions directly and never its key handler, copy, cut, paste or
+Enter; convert CRLF to LF on load and back on save, and refuse mixed endings;
+paint our gutter and correct clicks on deleted rows; write Vim; and give up
+inline flag rows or fork it. Prototype that before DL-04.
+
+**With Edtui.** It would mean: splice its off-screen render; write paste, standard controls,
 paging and the wheel outside it; avoid its redo (or fix it upstream and wait
 for a release); and convert CRLF around it. We do not recommend it.

@@ -4,8 +4,9 @@ Date: 2026-12-28. Decision: [editor.md](../decisions/editor.md), proposed.
 
 ## Tested revision
 
-Code: `b4163cc` on `issue-3-inline-editor` (base `ab325fd`), working tree clean
-when the commands below ran. The commit that adds this file changes only
+Code: `7adb0c5` on `issue-3-inline-editor`, which includes the merge of the
+reviewed DL-02 contracts (`4d24898`). The working tree was clean when the
+commands below ran; the commit that adds these results changes only
 documentation.
 
 Linux 7.4.0-6-cachyos, rustc and cargo 1.100.1.
@@ -13,14 +14,14 @@ Linux 7.4.0-6-cachyos, rustc and cargo 1.100.1.
 ## Commands and results
 
 In the repository root; `Cargo.toml`, `Cargo.lock`, `src/` and `tests/` are
-unchanged from `ab325fd`, as are `examples/`, `prototypes/` and
-`example-flow.json`.
+unchanged by DL-03 (compared with `199597b`), as are `examples/`, `prototypes/`
+and `example-flow.json`.
 
 | Command | Result |
 |---|---|
 | `cargo fmt --check` | pass |
 | `cargo check --locked` | pass |
-| `cargo test --locked` | pass, 70 tests |
+| `cargo test --locked` | pass, 84 tests |
 | `cargo clippy --locked --all-targets -- -D warnings` | pass |
 | `cargo run --locked -- --help` | pass |
 
@@ -29,7 +30,7 @@ In `experiments/inline-editor/`:
 | Command | Result |
 |---|---|
 | `cargo fmt --check` | pass |
-| `cargo test --locked` | pass, 64 tests (11 of them record Edtui's behaviour) |
+| `env -u WAYLAND_DISPLAY -u DISPLAY cargo test --locked` | pass, 86 tests (33 record other crates: 11 Edtui, 14 ratatui-code-editor, 8 ratatui-textarea) |
 | `cargo clippy --locked --all-targets -- -D warnings` | pass |
 | `cargo build --locked` | pass |
 | `python3 -I pty/pty_pass.py target/debug/inline-editor <scratch dir>` | pass, 40 checks, 0 failures |
@@ -37,6 +38,29 @@ In `experiments/inline-editor/`:
 The last row is a **pseudo-terminal pass**: the real binary on a pty, driven by
 a script that sends xterm key and SGR mouse sequences. No terminal emulator
 drew anything.
+
+## Library comparison
+
+The published sources of `ratatui-textarea` 0.9.5, `tui-textarea` 0.7.0 and
+`ratatui-code-editor` 0.0.6 were downloaded from crates.io and read. Version
+dates come from the crates.io registry, repository activity from GitHub's
+public API. The last two libraries have tests here; `tui-textarea` was not
+built or run, because it targets ratatui 0.29.
+
+`ratatui-code-editor` links the system clipboard library with no way to turn it
+off. Its tests call no clipboard method or action, and ran with the display
+variables unset.
+
+Keystroke cost with a one-line change and the diff shown, release build,
+140x40, measured once with a temporary test that is not committed:
+
+| Lines | 500 | 2,000 | 10,000 | 50,000 |
+|---|---|---|---|---|
+| ratatui-code-editor, plain text | 0.5 ms | 1.5 ms | 7 ms | 36 ms |
+| ratatui-code-editor, Rust highlighting | 1.4 ms | 4.4 ms | 22 ms | 115 ms |
+
+The line savings quoted in the decision are estimates. No adapter over either
+library was written beyond the gutter painting test.
 
 ## Evidence per acceptance criterion
 
