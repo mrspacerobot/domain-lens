@@ -74,6 +74,10 @@ impl Harness {
         self.send(Event::Key(KeyEvent::new(code, modifiers)));
     }
 
+    pub fn ctrl_key(&mut self, code: KeyCode) {
+        self.key(code, KeyModifiers::CONTROL);
+    }
+
     pub fn press(&mut self, code: KeyCode) {
         self.key(code, KeyModifiers::NONE);
     }

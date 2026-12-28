@@ -35,6 +35,11 @@ pub fn line_end(text: &str, position: usize) -> usize {
     newline - usize::from(text[..newline].ends_with('\r'))
 }
 
+/// Where the last line starts. A final newline does not begin another one.
+pub fn last_line_start(text: &str) -> usize {
+    line_start(text, text.len() - usize::from(text.ends_with('\n')))
+}
+
 /// The start of the following line, or the end of the text.
 pub fn next_line_start(text: &str, position: usize) -> usize {
     let found = text[position..].find('\n');

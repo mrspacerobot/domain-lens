@@ -22,6 +22,7 @@ struct Options {
     keep: bool,
     fail_with_error: bool,
     fail_with_panic: bool,
+    stall: bool,
 }
 
 fn options() -> Result<Options, String> {
@@ -32,6 +33,7 @@ fn options() -> Result<Options, String> {
             "--keep" => options.keep = true,
             "--fail-with-error" => options.fail_with_error = true,
             "--fail-with-panic" => options.fail_with_panic = true,
+            "--stall" => options.stall = true,
             _ => return Err(USAGE.to_owned()),
         }
     }
@@ -62,6 +64,12 @@ fn run(app: &mut App, flow: &Flow, options: &Options) -> Result<(), Box<dyn Erro
             return Err("requested test error".into());
         }
         assert!(!options.fail_with_panic, "requested test panic");
+        if options.stall {
+            // `park` may wake for no reason.
+            loop {
+                std::thread::park();
+            }
+        }
         if event::poll(Duration::from_millis(200))? {
             app.on_event(event::read()?);
         }

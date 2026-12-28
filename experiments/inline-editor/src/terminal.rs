@@ -39,7 +39,7 @@ impl Drop for Session {
 }
 
 // Each step is attempted even if an earlier one fails.
-fn restore() {
+pub(crate) fn restore() {
     let _ = execute!(stdout(), DisableBracketedPaste, DisableMouseCapture);
     let _ = execute!(stdout(), LeaveAlternateScreen, Show);
     let _ = disable_raw_mode();

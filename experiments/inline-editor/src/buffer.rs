@@ -6,7 +6,7 @@ use std::ops::Range;
 use crate::history::{Edit, History, Step};
 use crate::{cells, text};
 
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct SourceBuffer {
     text: String,
     cursor: usize,
@@ -67,6 +67,11 @@ impl SourceBuffer {
         self.cursor = text::snap(&self.text, position);
         self.goal = None;
         self.history.close();
+    }
+
+    /// Whether the last movement was up or down.
+    pub(crate) fn keeping_column(&self) -> bool {
+        self.goal.is_some()
     }
 
     /// One character left for Vim's normal mode, without ending the column
@@ -143,6 +148,10 @@ impl SourceBuffer {
 
     pub fn end_group(&mut self) {
         self.history.close();
+    }
+
+    pub fn can_undo(&self) -> bool {
+        self.history.can_undo()
     }
 
     pub fn undo(&mut self) {

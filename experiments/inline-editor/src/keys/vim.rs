@@ -31,21 +31,19 @@ impl Editor {
         let back = text::previous(source, at).max(start);
         self.buffer.move_to(back, false);
         self.controls = Controls::Vim(VimMode::Normal);
-        self.stay_on_character();
     }
 
     fn vim_normal(&mut self, key: KeyEvent) {
+        let pending = self.pending.take();
         if modified_letter(key) {
-            self.cancel_pending();
             if key.code == KeyCode::Char('r') && key.modifiers == KeyModifiers::CONTROL {
                 self.buffer.redo();
             }
-        } else if let Some(first) = self.pending.take() {
+        } else if let Some(first) = pending {
             self.vim_pair(first, key.code);
         } else if !self.vim_motion(key, false) {
             self.vim_command(key.code);
         }
-        self.stay_on_character();
     }
 
     fn vim_pair(&mut self, first: char, second: KeyCode) {
@@ -152,7 +150,7 @@ impl Editor {
             KeyCode::Char('b') => text::word_left(source, at),
             KeyCode::Char('0') => start,
             KeyCode::Char('$') => text::line_end(source, at),
-            KeyCode::Char('G') => text::line_start(source, source.len()),
+            KeyCode::Char('G') => text::last_line_start(source),
             _ => return self.motion_key(key, extend),
         };
         self.buffer.move_to(target, extend);
@@ -164,27 +162,6 @@ impl Editor {
         true
     }
 
-    /// Normal mode's cursor sits on a character, not after the last one.
-    pub(crate) fn stay_on_character(&mut self) {
-        if self.controls != Controls::Vim(VimMode::Normal) {
-            return;
-        }
-        self.leave_end_row(false);
-        let (source, at) = (self.buffer.text(), self.buffer.cursor());
-        let start = text::line_start(source, at);
-        if at > start && at == text::line_end(source, at) {
-            self.buffer.step_back();
-        }
-    }
-
-    // The row after a final newline is not a line in Vim.
-    fn leave_end_row(&mut self, extend: bool) {
-        let source = self.buffer.text();
-        if self.buffer.cursor() == source.len() && source.ends_with('\n') {
-            self.buffer.move_vertically(-1, extend);
-        }
-    }
-
     fn vim_visual(&mut self, key: KeyEvent) {
         if modified_letter(key) {
             return;
@@ -194,7 +171,6 @@ impl Editor {
             KeyCode::Char(command @ ('y' | 'd' | 'x' | 'p')) => self.on_selection(command),
             _ => {
                 self.vim_motion(key, true);
-                self.leave_end_row(true);
             }
         }
     }
@@ -226,7 +202,6 @@ impl Editor {
         let at = self.buffer.cursor();
         self.buffer.move_to(at, false);
         self.controls = Controls::Vim(VimMode::Normal);
-        self.stay_on_character();
     }
 }
 

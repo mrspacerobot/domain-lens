@@ -8,14 +8,15 @@ use std::io::{self, IsTerminal};
 use std::os::fd::{AsFd, BorrowedFd};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc;
 use std::thread;
 use std::time::Duration;
 
-use ratatui::crossterm::terminal::disable_raw_mode;
 use rustix::event::{PollFd, PollFlags, Timespec, poll};
 use signal_hook::consts::{SIGHUP, SIGINT, SIGTERM};
 
 use crate::fixture::Cleanup;
+use crate::terminal as screen;
 
 const INTERVAL: Timespec = Timespec {
     tv_sec: 0,
@@ -44,10 +45,20 @@ pub fn watch(copy: Cleanup) -> io::Result<Arc<AtomicBool>> {
         flag.store(true, Ordering::Relaxed);
         thread::sleep(GRACE);
         copy.remove();
-        let _ = disable_raw_mode();
+        restore_terminal();
         std::process::exit(1);
     });
     Ok(stop)
+}
+
+// The stuck loop may hold stdout, so this does not wait for ever.
+fn restore_terminal() {
+    let (done, restored) = mpsc::channel();
+    thread::spawn(move || {
+        screen::restore();
+        let _ = done.send(());
+    });
+    let _ = restored.recv_timeout(GRACE);
 }
 
 /// Waits up to `INTERVAL` for the terminal to hang up.

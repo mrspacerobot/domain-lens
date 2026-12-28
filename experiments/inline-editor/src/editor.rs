@@ -68,8 +68,6 @@ impl Editor {
         };
         let cursor = self.buffer.cursor();
         self.buffer.move_to(cursor, false);
-        self.cancel_pending();
-        self.stay_on_character();
     }
 
     /// A mouse press (or drag, when `extend`). In Vim a drag starts visual
@@ -82,14 +80,38 @@ impl Editor {
                 (_, false) => self.controls = Controls::Vim(VimMode::Normal),
             }
         }
-        self.pending = None;
         self.buffer.move_to(position, extend);
-        self.stay_on_character();
     }
 
-    /// Drops the first key of a two-key Vim command.
-    pub(crate) fn cancel_pending(&mut self) {
-        self.pending = None;
+    /// Puts the cursor where Vim allows it: never on the row after a final
+    /// newline, and in normal mode on a character, not after a line's last.
+    /// The app calls this after every event, so no command has to.
+    pub fn settle(&mut self) {
+        let Controls::Vim(mode @ (VimMode::Normal | VimMode::Visual)) = self.controls else {
+            return;
+        };
+        self.leave_end_row(mode == VimMode::Visual);
+        let (source, at) = (self.buffer.text(), self.buffer.cursor());
+        let start = text::line_start(source, at);
+        if mode == VimMode::Normal && at > start && at == text::line_end(source, at) {
+            self.buffer.step_back();
+        }
+    }
+
+    // Up and down keep their column; anything else that went past the last
+    // line goes to its last character.
+    fn leave_end_row(&mut self, extend: bool) {
+        let source = self.buffer.text();
+        if self.buffer.cursor() < source.len() || !source.ends_with('\n') {
+            return;
+        }
+        if self.buffer.keeping_column() {
+            return self.buffer.move_vertically(-1, extend);
+        }
+        let start = text::last_line_start(source);
+        let end = text::line_end(source, start);
+        let last = text::previous(source, end).max(start);
+        self.buffer.move_to(last, extend);
     }
 
     /// Whether cursor movement should extend the selection by itself.
@@ -143,7 +165,6 @@ impl Editor {
     /// Inserts pasted text at the cursor, or over a selection, as one undo
     /// step.
     pub fn paste_text(&mut self, pasted: &str) {
-        self.cancel_pending();
         if pasted.is_empty() {
             return;
         }
@@ -210,7 +231,10 @@ impl Editor {
         }
         self.buffer.end_group();
         self.buffer.replace(start..end, "");
-        let landed = text::line_start(self.buffer.text(), self.buffer.cursor());
+        let source = self.buffer.text();
+        let cursor = self.buffer.cursor();
+        // Deleting the last line lands on the one before it.
+        let landed = text::line_start(source, cursor).min(text::last_line_start(source));
         self.buffer.move_to(landed, false);
     }
 

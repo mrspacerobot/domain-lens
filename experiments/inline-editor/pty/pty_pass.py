@@ -185,6 +185,15 @@ def hangup(binary, work):
         remove_session_directory(s)
 
 
+def stalled(binary, work):
+    """The watcher ends a stuck program and still restores the terminal."""
+    s = Session(binary, work, ["--stall"]).started()
+    s.process.send_signal(signal.SIGTERM)
+    s.finish("stalled", 1)
+    check("stalled: disposable copy removed", not any(s.tmp.iterdir()))
+    remove_session_directory(s)
+
+
 def wait_for_exit(process, seconds):
     try:
         process.wait(seconds)
@@ -205,7 +214,7 @@ def main():
         sys.exit(__doc__)
     binary, work = Path(sys.argv[1]).resolve(), Path(sys.argv[2]).resolve()
     work.mkdir(parents=True, exist_ok=True)
-    for scenario in (standard, mouse, vim, leaving, hangup):
+    for scenario in (standard, mouse, vim, leaving, hangup, stalled):
         scenario(str(binary), work)
     print(f"{len(failures)} failures")
     sys.exit(1 if failures else 0)

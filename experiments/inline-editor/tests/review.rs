@@ -4,7 +4,9 @@
 mod common;
 
 use common::Harness;
-use ratatui::crossterm::event::{KeyCode, KeyModifiers, MouseEventKind};
+use inline_editor::fixture::Fixture;
+use ratatui::crossterm::event::{Event, KeyCode, KeyModifiers};
+use ratatui::crossterm::event::{MouseButton, MouseEvent, MouseEventKind};
 
 fn vim(name: &str, current: &str) -> Harness {
     let mut h = Harness::new(name, "", current);
@@ -206,4 +208,150 @@ fn r13_vim_visual_p_replaces_only_what_is_highlighted() {
     let mut h = vim("r13", "abcd");
     h.typed("vylvp");
     assert_eq!(h.text(), "aacd");
+}
+
+// The second review, of the fixes for the first.
+
+#[test]
+fn s1_a_motion_past_the_last_line_stays_on_its_last_character() {
+    let mut h = vim("s1-w", "foo bar\n");
+    h.typed("wwx");
+    assert_eq!(h.text(), "foo ba\n");
+    let ways: [fn(&mut Harness); 4] = [
+        |h| h.typed("w"),
+        |h| h.ctrl_key(KeyCode::Right),
+        |h| h.ctrl_key(KeyCode::End),
+        |h| (0..4).for_each(|_| h.press(KeyCode::Right)),
+    ];
+    for (index, go) in ways.into_iter().enumerate() {
+        let mut h = vim(&format!("s1-{index}"), "foo bar\n");
+        h.typed("wv");
+        go(&mut h);
+        h.typed("d");
+        assert_eq!(h.text(), "foo \n", "visual, way {index}");
+    }
+}
+
+#[test]
+fn s2_paging_without_shift_always_drops_the_selection() {
+    let mut h = Harness::new("s2", "", "one\ntwo\n");
+    h.ctrl('a');
+    h.press(KeyCode::PageDown);
+    assert_eq!(h.app.editor.buffer.selection(), None);
+    h.typed("x");
+    assert_eq!(h.text(), "one\ntwo\nx");
+}
+
+#[test]
+fn s2_paging_ends_the_typing_step() {
+    let mut h = Harness::new("s2-undo", "", "");
+    h.typed("a");
+    h.press(KeyCode::PageDown);
+    h.typed("b");
+    h.ctrl('z');
+    assert_eq!(h.text(), "a");
+}
+
+#[test]
+fn s3_a_terminal_paste_never_leaves_vim_after_the_last_newline() {
+    for (name, keys) in [("s3-normal", ""), ("s3-visual", "v")] {
+        let mut h = vim(name, "a\n");
+        h.typed(keys);
+        h.press(KeyCode::End);
+        h.paste("b\n");
+        let length = h.text().len();
+        assert!(h.app.editor.buffer.cursor() < length, "{name}");
+    }
+}
+
+#[test]
+fn s4_a_pending_command_is_dropped_by_every_other_event() {
+    let interruptions: [fn(&mut Harness); 4] = [
+        |h| h.click((2, 3)),
+        |h| h.mouse(MouseEventKind::Down(MouseButton::Right), (40, 5)),
+        |h| h.mouse(MouseEventKind::Down(MouseButton::Middle), (2, 3)),
+        |h| h.send(Event::Resize(80, 24)),
+    ];
+    for (index, interrupt) in interruptions.into_iter().enumerate() {
+        let mut h = vim(&format!("s4-{index}"), "one\ntwo\n");
+        h.typed("d");
+        interrupt(&mut h);
+        h.typed("d");
+        assert_eq!(h.text(), "one\ntwo\n", "interruption {index}");
+    }
+}
+
+/// Mouse capture reports every pointer movement; that is not an interruption.
+#[test]
+fn s4_moving_the_pointer_keeps_the_pending_command() {
+    let mut h = vim("s4-moved", "one\ntwo\n");
+    h.typed("d");
+    h.mouse(MouseEventKind::Moved, (2, 3));
+    h.typed("d");
+    assert_eq!(h.text(), "two\n");
+}
+
+/// A save that was interrupted leaves its staging file behind.
+#[test]
+fn s6_cleanup_removes_a_half_saved_file() {
+    let scratch = common::Scratch::new("s6-staged");
+    let copy = Fixture::create(&scratch.0, b"old").expect("fixture");
+    std::fs::write(copy.path().with_file_name("save.tmp"), "new").expect("staged");
+    copy.cleanup().remove();
+    assert_eq!(scratch.entries(), 0);
+}
+
+#[test]
+fn s6_a_running_save_puts_nothing_back_after_cleanup() {
+    let scratch = common::Scratch::new("s6-running");
+    let copy = Fixture::create(&scratch.0, b"old").expect("fixture");
+    let cleanup = copy.cleanup();
+    let staged = copy.path().with_file_name("save.tmp");
+    let contents = vec![b'x'; 32 << 20];
+    std::thread::scope(|scope| {
+        let save = scope.spawn(|| copy.save(&contents));
+        while !staged.exists() && !save.is_finished() {}
+        cleanup.remove();
+        let _ = save.join().expect("save thread");
+    });
+    assert_eq!(scratch.entries(), 0);
+    assert!(copy.save(b"later").is_err());
+}
+
+// Found by tests/random.rs, beyond what the second review listed.
+
+#[test]
+fn t1_a_paste_on_an_empty_line_leaves_normal_mode_on_the_pasted_text() {
+    let mut h = vim("t1", "\nb\n");
+    h.paste("x");
+    h.typed("x");
+    assert_eq!(h.text(), "\nb\n");
+}
+
+#[test]
+fn t2_shift_click_and_visual_paging_stay_off_the_end_row() {
+    let ways: [fn(&mut Harness); 2] = [
+        |h| {
+            let end_row = h.cell(0, 1);
+            h.send(shift_click(end_row));
+        },
+        |h| {
+            h.typed("v");
+            h.press(KeyCode::PageDown);
+        },
+    ];
+    for (index, go) in ways.into_iter().enumerate() {
+        let mut h = vim(&format!("t2-{index}"), "a\n");
+        go(&mut h);
+        assert_eq!(h.app.editor.buffer.cursor(), 0, "way {index}");
+    }
+}
+
+fn shift_click((column, row): (u16, u16)) -> Event {
+    Event::Mouse(MouseEvent {
+        kind: MouseEventKind::Down(MouseButton::Left),
+        column,
+        row,
+        modifiers: KeyModifiers::SHIFT,
+    })
 }

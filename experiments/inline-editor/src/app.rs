@@ -54,8 +54,14 @@ impl App {
     }
 
     pub fn on_event(&mut self, event: Event) {
+        if is_report(&event) {
+            return;
+        }
+        // Only a key that reaches the editor may complete a two-key Vim
+        // command; every other event drops it here.
+        let pending = self.editor.pending.take();
         match event {
-            Event::Key(key) if key.kind != KeyEventKind::Release => self.on_key(key),
+            Event::Key(key) => self.on_key(key, pending),
             Event::Paste(text) => {
                 self.editor.paste_text(&text);
                 self.follow = true;
@@ -64,9 +70,10 @@ impl App {
             Event::Resize(..) => self.follow = true,
             _ => {}
         }
+        self.editor.settle();
     }
 
-    fn on_key(&mut self, key: KeyEvent) {
+    fn on_key(&mut self, key: KeyEvent, pending: Option<char>) {
         let warned = std::mem::take(&mut self.quit_warned);
         let control = key.modifiers.contains(KeyModifiers::CONTROL);
         self.message.clear();
@@ -76,11 +83,11 @@ impl App {
             KeyCode::F(2) => self.editor.toggle_vim(),
             KeyCode::Up if control => self.scroll(-1),
             KeyCode::Down if control => self.scroll(1),
-            _ => self.editing_key(key),
+            _ => self.editing_key(key, pending),
         }
     }
 
-    fn editing_key(&mut self, key: KeyEvent) {
+    fn editing_key(&mut self, key: KeyEvent, pending: Option<char>) {
         // Vim selects in visual mode only, whatever Shift says.
         let extend = match self.editor.controls {
             Controls::Standard => key.modifiers.contains(KeyModifiers::SHIFT),
@@ -90,6 +97,7 @@ impl App {
             KeyCode::PageUp => self.page(-1, extend),
             KeyCode::PageDown => self.page(1, extend),
             _ => {
+                self.editor.pending = pending;
                 self.editor.handle_key(key);
                 self.follow = true;
             }
@@ -97,7 +105,6 @@ impl App {
     }
 
     fn request_quit(&mut self, warned: Option<String>) {
-        self.editor.cancel_pending();
         let text = self.editor.buffer.text();
         self.quit = !self.dirty() || warned.as_deref() == Some(text);
         if !self.quit {
@@ -107,7 +114,6 @@ impl App {
     }
 
     fn save(&mut self) {
-        self.editor.cancel_pending();
         let text = self.editor.buffer.text();
         match self.fixture.save(text.as_bytes()) {
             Ok(()) => {
@@ -119,7 +125,6 @@ impl App {
     }
 
     fn scroll(&mut self, rows: isize) {
-        self.editor.cancel_pending();
         let projection = self.projection();
         self.view.scroll(rows, &projection);
         self.follow = false;
@@ -128,29 +133,24 @@ impl App {
     /// Pages by display rows and puts the cursor on the first source row now
     /// shown, or on the last one when paging down reaches the end. The cursor
     /// never moves against the key; a page of only deleted rows leaves it, so
-    /// any block can be read through.
+    /// any block can be read through. Without `extend` a selection ends.
     fn page(&mut self, direction: isize, extend: bool) {
-        self.editor.cancel_pending();
         let projection = self.projection();
         let rows = self.view.height().saturating_sub(1).max(1);
         let before = self.view.top;
         self.view.scroll(direction * rows as isize, &projection);
         self.follow = false;
         let at_end = direction > 0 && self.view.top.abs_diff(before) < rows;
-        let Some(row) = self.view.source_row(&projection, at_end) else {
-            return;
-        };
-        let target = projection.boundary(self.editor.buffer.text(), row);
+        let row = self.view.source_row(&projection, at_end);
+        let source = self.editor.buffer.text();
         let cursor = self.editor.buffer.cursor();
-        let onward = if direction > 0 {
-            target > cursor
-        } else {
-            target < cursor
+        let onward = |target: &usize| match direction > 0 {
+            true => *target > cursor,
+            false => *target < cursor,
         };
-        if onward {
-            self.editor.buffer.move_to(target, extend);
-            self.editor.stay_on_character();
-        }
+        let target = row.map(|row| projection.boundary(source, row));
+        let target = target.filter(onward).unwrap_or(cursor);
+        self.editor.buffer.move_to(target, extend);
     }
 
     fn on_mouse(&mut self, mouse: MouseEvent) {
@@ -178,5 +178,14 @@ impl App {
             self.follow = false;
         }
         hit.is_some()
+    }
+}
+
+// Key releases and pointer movement arrive without anyone asking for anything.
+fn is_report(event: &Event) -> bool {
+    match event {
+        Event::Key(key) => key.kind == KeyEventKind::Release,
+        Event::Mouse(mouse) => mouse.kind == MouseEventKind::Moved,
+        _ => false,
     }
 }

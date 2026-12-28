@@ -1,21 +1,21 @@
 //! Undo and redo as a list of exact replacements, so undoing everything gives
 //! back the original bytes.
 
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub(crate) struct Edit {
     pub at: usize,
     pub removed: String,
     pub inserted: String,
 }
 
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub(crate) struct Step {
     pub edits: Vec<Edit>,
     pub cursor_before: usize,
     pub cursor_after: usize,
 }
 
-#[derive(Debug, Default)]
+#[derive(Clone, Debug, Default)]
 pub(crate) struct History {
     done: Vec<Step>,
     undone: Vec<Step>,
@@ -49,6 +49,10 @@ impl History {
     /// Lets edits after the next one join it, until [`History::close`].
     pub fn keep_open(&mut self) {
         self.open = self.recorded;
+    }
+
+    pub fn can_undo(&self) -> bool {
+        !self.done.is_empty()
     }
 
     pub fn undo(&mut self, text: &mut String) -> Option<usize> {
