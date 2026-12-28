@@ -12,6 +12,9 @@ use super::identity::selection_key;
 use crate::model::review::{CommitId, Repository, TargetRef, Worktree};
 use crate::model::{DecodeError, SchemaVersion, VersionedDocument, decode};
 
+/// How many temporary names a save tries before giving up.
+const NAME_ATTEMPTS: u32 = 100;
+
 /// The stored selection of one repository, worktree and branch.
 #[derive(Clone, Debug, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
 #[serde(deny_unknown_fields)]
@@ -110,10 +113,7 @@ fn read(path: &Path) -> Result<Option<String>, SelectionError> {
 
 /// Writes a temporary file beside `path` and renames it over `path`.
 fn replace(path: &Path, content: &[u8]) -> io::Result<()> {
-    static NEXT: AtomicU32 = AtomicU32::new(0);
-    let number = NEXT.fetch_add(1, Ordering::Relaxed);
-    let temporary = path.with_extension(format!("{}-{number}.tmp", std::process::id()));
-    let mut file = create_private_file(&temporary)?;
+    let (temporary, mut file) = create_temporary(path)?;
     let written = file
         .write_all(content)
         .and_then(|()| file.sync_all())
@@ -124,6 +124,23 @@ fn replace(path: &Path, content: &[u8]) -> io::Result<()> {
     }
     written?;
     sync_parent(path)
+}
+
+/// Creates a new file beside `path`. A taken name, such as one left by an
+/// interrupted process with the same PID, is skipped and left alone.
+fn create_temporary(path: &Path) -> io::Result<(PathBuf, File)> {
+    static NEXT: AtomicU32 = AtomicU32::new(0);
+    let mut attempts = 1;
+    loop {
+        let number = NEXT.fetch_add(1, Ordering::Relaxed);
+        let name = path.with_extension(format!("{}-{number}.tmp", std::process::id()));
+        match create_private_file(&name) {
+            Err(error) if error.kind() == ErrorKind::AlreadyExists && attempts < NAME_ATTEMPTS => {
+                attempts += 1;
+            }
+            created => return created.map(|file| (name, file)),
+        }
+    }
 }
 
 fn sync_parent(path: &Path) -> io::Result<()> {
@@ -178,5 +195,46 @@ impl std::error::Error for SelectionError {
             Self::Corrupt { source, .. } => Some(source),
             Self::Mismatch { .. } => None,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Temporary names an earlier process with this PID could have left.
+    fn leftovers(path: &Path, numbers: std::ops::Range<u32>) -> Vec<PathBuf> {
+        let names = numbers
+            .map(|number| path.with_extension(format!("{}-{number}.tmp", std::process::id())));
+        names
+            .inspect(|name| fs::write(name, "left").unwrap())
+            .collect()
+    }
+
+    fn untouched(files: &[PathBuf]) -> bool {
+        files
+            .iter()
+            .all(|file| fs::read_to_string(file).is_ok_and(|text| text == "left"))
+    }
+
+    /// One test, since the counter is shared by the whole process.
+    #[test]
+    fn leftover_temporary_files_are_skipped_up_to_a_bound_and_never_removed() {
+        let dir = std::env::temp_dir().join(format!("domain-lens-replace-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir(&dir).unwrap();
+        let path = dir.join("selection.json");
+
+        let mut old = leftovers(&path, 0..8);
+        replace(&path, b"new").expect("a free number is found");
+        assert_eq!(fs::read_to_string(&path).unwrap(), "new");
+        assert!(untouched(&old));
+
+        old.extend(leftovers(&path, 8..500));
+        let error = replace(&path, b"newer").unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::AlreadyExists);
+        assert_eq!(fs::read_to_string(&path).unwrap(), "new");
+        assert!(untouched(&old));
+        fs::remove_dir_all(&dir).unwrap();
     }
 }
