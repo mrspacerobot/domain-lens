@@ -1,5 +1,6 @@
 //! A directory under the system's temporary directory that only this user can
-//! read, removed on drop.
+//! read, removed on drop. Its path is absolute, so that it means the same to a
+//! program run in another directory.
 
 use std::fs::{self, DirBuilder};
 use std::io::ErrorKind;
@@ -14,10 +15,11 @@ pub(super) struct PrivateDir(PathBuf);
 impl PrivateDir {
     pub fn new() -> std::io::Result<Self> {
         static NEXT: AtomicU32 = AtomicU32::new(0);
+        let parent = std::path::absolute(std::env::temp_dir())?;
         for _ in 0..ATTEMPTS {
             let number = NEXT.fetch_add(1, Ordering::Relaxed);
             let name = format!("domain-lens-{}-{number}", std::process::id());
-            let path = std::env::temp_dir().join(name);
+            let path = parent.join(name);
             match create(&path) {
                 Ok(()) => return Ok(Self(path)),
                 Err(error) if error.kind() == ErrorKind::AlreadyExists => {}
@@ -29,6 +31,11 @@ impl PrivateDir {
 
     pub fn path(&self) -> &Path {
         &self.0
+    }
+
+    /// Whether it lies under `dir`, however either path is spelled.
+    pub fn is_inside(&self, dir: &Path) -> std::io::Result<bool> {
+        Ok(self.0.canonicalize()?.starts_with(dir.canonicalize()?))
     }
 }
 

@@ -481,3 +481,46 @@ fn a_conflicted_executable_keeps_its_mode() {
     let labels = only(&inventory).labels();
     assert!(!labels.contains(&Label::ModeChanged), "{labels:?}");
 }
+
+/// Runs the CLI from a subdirectory of a repository with one edited file.
+fn review_with_temp_dir(repo: &Repo, temp_dir: &str) -> Output {
+    repo.git(&["checkout", "--quiet", "-b", "topic"]);
+    repo.write("sub/a", b"changed\n");
+    let mut command = Command::new(env!("CARGO_BIN_EXE_domain-lens"));
+    command
+        .current_dir(repo.dir.join("sub"))
+        .args(["--target", "main"]);
+    isolate(&mut command)
+        .env("HOME", repo.temp.path().join("home"))
+        .env("XDG_STATE_HOME", repo.temp.path().join("state"))
+        .env("TMPDIR", temp_dir)
+        .output()
+        .unwrap()
+}
+
+#[test]
+fn a_relative_temp_dir_works_from_a_subdirectory() {
+    let repo = Repo::new(&[("sub/a", "a\n")]);
+    let scratch = repo.temp.path().join("scratch");
+    fs::create_dir(&scratch).unwrap();
+
+    let output = review_with_temp_dir(&repo, "../../scratch");
+
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(output.status.success(), "{stderr}");
+    assert!(String::from_utf8_lossy(&output.stdout).contains("sub/a"));
+    assert_eq!(fs::read_dir(scratch).unwrap().count(), 0);
+}
+
+#[test]
+fn a_temp_dir_inside_the_worktree_is_refused() {
+    let repo = Repo::new(&[("sub/a", "a\n")]);
+    fs::create_dir(repo.dir.join("tmp")).unwrap();
+
+    let output = review_with_temp_dir(&repo, "../tmp");
+
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert_eq!(output.status.code(), Some(1), "{stderr}");
+    assert!(stderr.contains("set TMPDIR"), "{stderr}");
+    assert_eq!(fs::read_dir(repo.dir.join("tmp")).unwrap().count(), 0);
+}

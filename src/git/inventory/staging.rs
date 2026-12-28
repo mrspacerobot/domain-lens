@@ -10,7 +10,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::ffi::OsString;
 use std::fs;
 use std::io::ErrorKind;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use super::draft::{IndexReading, Reading, unreadable_reason};
 use super::error::InventoryError;
@@ -63,7 +63,7 @@ pub(super) fn record(
 
 impl Scratch {
     fn new(git: &Git, listing: &Listing, paths: &[&[u8]]) -> Result<Self, InventoryError> {
-        let dir = PrivateDir::new().map_err(InventoryError::Scratch)?;
+        let dir = private_dir_outside(git.dir())?;
         let seed = dir.path().join("seed");
         let index = dir.path().join("index");
         let git = configured(git)?;
@@ -144,6 +144,15 @@ impl Scratch {
             Err(error) => Err(error),
         }
     }
+}
+
+/// Inside the worktree the temporary files would be untracked files.
+fn private_dir_outside(worktree: &Path) -> Result<PrivateDir, InventoryError> {
+    let dir = PrivateDir::new().map_err(InventoryError::Scratch)?;
+    if dir.is_inside(worktree).map_err(InventoryError::Scratch)? {
+        return Err(InventoryError::ScratchInWorktree(worktree.to_owned()));
+    }
+    Ok(dir)
 }
 
 /// A filter or encoding that fails often leaves a zero status, with the content

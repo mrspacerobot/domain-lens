@@ -1,4 +1,5 @@
 use std::fmt::{Display, Formatter};
+use std::path::PathBuf;
 
 use crate::git::GitError;
 
@@ -7,6 +8,8 @@ pub enum InventoryError {
     Git(GitError),
     /// The temporary directory for the throwaway index could not be used.
     Scratch(std::io::Error),
+    /// The system's temporary directory is inside this worktree.
+    ScratchInWorktree(PathBuf),
     /// Git printed something this version does not understand.
     Malformed {
         what: &'static str,
@@ -37,6 +40,12 @@ impl Display for InventoryError {
                 f,
                 "cannot use a temporary directory: {error}; check TMPDIR and free space"
             ),
+            Self::ScratchInWorktree(worktree) => write!(
+                f,
+                "the temporary directory is inside the worktree {}; \
+                 set TMPDIR to a directory outside it",
+                worktree.display()
+            ),
             Self::Malformed { what, record } => write!(
                 f,
                 "cannot read Git's {what}: unexpected or cut off record \"{record}\"; \
@@ -51,7 +60,7 @@ impl std::error::Error for InventoryError {
         match self {
             Self::Git(error) => error.source(),
             Self::Scratch(error) => Some(error),
-            Self::Malformed { .. } => None,
+            Self::ScratchInWorktree(_) | Self::Malformed { .. } => None,
         }
     }
 }
