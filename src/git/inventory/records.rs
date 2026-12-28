@@ -141,7 +141,7 @@ fn stored(mode: &[u8], oid: &[u8]) -> Option<Stored> {
     })
 }
 
-pub(super) fn file_mode(mode: u32) -> Option<FileMode> {
+fn file_mode(mode: u32) -> Option<FileMode> {
     match mode & TYPE_BITS {
         REGULAR_TYPE if mode & OWNER_EXECUTE != 0 => Some(FileMode::Executable),
         REGULAR_TYPE => Some(FileMode::Regular),

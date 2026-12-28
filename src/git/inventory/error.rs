@@ -5,6 +5,8 @@ use crate::git::GitError;
 #[derive(Debug)]
 pub enum InventoryError {
     Git(GitError),
+    /// The temporary directory for the throwaway index could not be used.
+    Scratch(std::io::Error),
     /// Git printed something this version does not understand.
     Malformed {
         what: &'static str,
@@ -31,6 +33,10 @@ impl Display for InventoryError {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::Git(error) => error.fmt(f),
+            Self::Scratch(error) => write!(
+                f,
+                "cannot use a temporary directory: {error}; check TMPDIR and free space"
+            ),
             Self::Malformed { what, record } => write!(
                 f,
                 "cannot read Git's {what}: unexpected or cut off record \"{record}\"; \
@@ -44,6 +50,7 @@ impl std::error::Error for InventoryError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
             Self::Git(error) => error.source(),
+            Self::Scratch(error) => Some(error),
             Self::Malformed { .. } => None,
         }
     }

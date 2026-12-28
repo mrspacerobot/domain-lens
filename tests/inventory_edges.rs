@@ -5,86 +5,12 @@ mod support;
 
 use std::fs;
 use std::os::unix::fs::{PermissionsExt, symlink};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
-use domain_lens::git::{CONTENT_LIMIT, Entry, Git, Inventory, Label, NetChange, Undone, inventory};
+use domain_lens::git::{CONTENT_LIMIT, Label, NetChange, inventory};
 use domain_lens::model::review::{CommitId, ContentKind, InventoryPath, Stage};
+use support::repo::{Repo, make_unreadable, only, path};
 use support::{TempDir, commit, git, init, runner, wrapper};
-
-/// A repository whose base is `HEAD` after the given files were committed.
-struct Repo {
-    temp: TempDir,
-    dir: PathBuf,
-}
-
-impl Repo {
-    fn new(files: &[(&str, &str)]) -> Self {
-        let temp = TempDir::new();
-        let dir = temp.path().join("repo");
-        init(&dir);
-        let repo = Self { temp, dir };
-        repo.commit(files);
-        repo
-    }
-
-    fn commit(&self, files: &[(&str, &str)]) {
-        for (name, content) in files {
-            self.write(name, content.as_bytes());
-        }
-        self.git(&["add", "--all"]);
-        self.git(&["commit", "--quiet", "--allow-empty", "--message", "files"]);
-    }
-
-    fn git(&self, arguments: &[&str]) -> String {
-        git(&self.dir, arguments)
-    }
-
-    fn head(&self) -> CommitId {
-        CommitId::new(self.git(&["rev-parse", "HEAD"])).unwrap()
-    }
-
-    fn write(&self, name: &str, content: &[u8]) {
-        let path = self.dir.join(name);
-        fs::create_dir_all(path.parent().unwrap()).unwrap();
-        fs::write(path, content).unwrap();
-    }
-
-    /// Changes a file's timestamp, so that Git has to look at its content.
-    fn touch(&self, name: &str) {
-        let file = fs::File::options()
-            .append(true)
-            .open(self.dir.join(name))
-            .unwrap();
-        file.set_modified(std::time::SystemTime::UNIX_EPOCH)
-            .unwrap();
-    }
-
-    fn list_with(&self, git: &Git, base: &CommitId) -> Inventory {
-        inventory(git, &self.dir, base, &self.head()).unwrap()
-    }
-
-    /// Changes since `HEAD`.
-    fn list(&self) -> Inventory {
-        self.list_with(&runner(&self.dir), &self.head())
-    }
-}
-
-fn path(entry: &Entry) -> &str {
-    let path = entry.state().path().unwrap();
-    path.portable().unwrap().as_str()
-}
-
-fn only(inventory: &Inventory) -> &Entry {
-    let paths: Vec<_> = inventory.entries.iter().map(path).collect();
-    assert_eq!(inventory.entries.len(), 1, "{paths:?}");
-    &inventory.entries[0]
-}
-
-/// Permissions do not stop root, which would make these tests prove nothing.
-fn make_unreadable(path: &Path) {
-    fs::set_permissions(path, fs::Permissions::from_mode(0o000)).unwrap();
-    assert!(fs::read(path).is_err(), "run the tests as an ordinary user");
-}
 
 #[test]
 fn an_unchanged_worktree_has_no_entries() {
@@ -189,19 +115,18 @@ fn converted_line_endings_are_not_changes() {
     assert!(repo.list().entries.is_empty());
 }
 
-/// Git keeps the CRLF endings of a file committed with them, which
-/// `hash-object` alone would not.
+/// Git keeps CRLF only for a path that has it in the index. Once removed from
+/// there, adding the file again would convert it.
 #[test]
-fn a_file_committed_with_crlf_keeps_its_identity_under_autocrlf() {
+fn a_crlf_file_removed_from_the_index_is_read_as_adding_it_would_store_it() {
     let repo = Repo::new(&[("crlf.txt", "one\r\ntwo\r\n")]);
     repo.git(&["config", "core.autocrlf", "true"]);
     repo.git(&["rm", "--quiet", "--cached", "crlf.txt"]);
 
     let inventory = repo.list();
 
-    let entry = only(&inventory);
-    assert_eq!(entry.net(), NetChange::Same(Undone::InIndex));
-    assert!(!entry.labels().contains(&Label::Modified));
+    let labels = only(&inventory).labels();
+    assert_eq!(labels, [Label::Modified, Label::Untracked, Label::Staged]);
 }
 
 #[test]

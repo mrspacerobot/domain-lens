@@ -4,14 +4,12 @@ use std::fs::Metadata;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
-use super::records::file_mode;
 use crate::git::context::os_string;
-use crate::model::review::FileMode;
 
 /// What a path is on disk, before its content is identified.
 pub(super) enum Kind {
     Absent,
-    File(FileMode),
+    File,
     Symlink,
     Repository,
     Directory,
@@ -34,7 +32,7 @@ fn kind(path: &Path, metadata: &Metadata) -> std::io::Result<Kind> {
     if file_type.is_symlink() {
         Ok(Kind::Symlink)
     } else if file_type.is_file() {
-        Ok(Kind::File(mode_on_disk(metadata)))
+        Ok(Kind::File)
     } else if !file_type.is_dir() {
         Err(std::io::Error::other("not a file, symlink or directory"))
     } else if path.join(".git").symlink_metadata().is_ok() {
@@ -68,17 +66,6 @@ fn metadata(path: &Path) -> std::io::Result<Option<Metadata>> {
 
 fn is_missing(error: &std::io::Error) -> bool {
     matches!(error.kind(), ErrorKind::NotFound | ErrorKind::NotADirectory)
-}
-
-#[cfg(unix)]
-fn mode_on_disk(metadata: &Metadata) -> FileMode {
-    use std::os::unix::fs::MetadataExt;
-    file_mode(metadata.mode()).unwrap_or(FileMode::Regular)
-}
-
-#[cfg(not(unix))]
-fn mode_on_disk(_: &Metadata) -> FileMode {
-    FileMode::Regular
 }
 
 pub(super) fn absolute(root: &Path, path: &[u8]) -> PathBuf {

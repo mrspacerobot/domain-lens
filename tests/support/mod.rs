@@ -13,6 +13,7 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use domain_lens::git::{Git, REMOVED_VARIABLES};
 
 pub mod matrix;
+pub mod repo;
 
 /// Keeps every `git` started by a test away from global and system settings.
 pub const ISOLATION: [(&str, &str); 7] = [

@@ -10,10 +10,11 @@ mod disk;
 mod draft;
 mod entry;
 mod error;
-mod hashing;
 mod labels;
 mod listing;
+mod private_dir;
 mod records;
+mod staging;
 mod worktree;
 
 use std::path::Path;
