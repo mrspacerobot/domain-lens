@@ -8,7 +8,8 @@ use std::path::Path;
 use super::identity::context_id;
 use super::selection::{Selection, SelectionError, SelectionStore};
 use crate::git::{
-    ContextError, Git, Workspace, commit_exists, discover, is_ancestor, merge_base, resolve_target,
+    ContextError, Git, GitError, Workspace, commit_exists, discover, is_ancestor, merge_base,
+    resolve_target,
 };
 use crate::model::SchemaVersion;
 use crate::model::review::{BranchState, CommitId, ReviewContext, TargetRef};
@@ -171,7 +172,8 @@ fn check_usable(git: &Git, workspace: &Workspace, base: &CommitId) -> Result<(),
     })
 }
 
-/// Looks for a different merge base without adopting it.
+/// Looks for a different merge base without adopting it. The stored one has
+/// passed [`check_usable`], so a command that fails here does not block it.
 fn compare(
     git: &Git,
     workspace: &Workspace,
@@ -182,9 +184,19 @@ fn compare(
     match found {
         Ok(base) if base == stored.resolved_baseline => Ok(BaselineStatus::Current),
         Ok(base) => Ok(BaselineStatus::Changed(base)),
-        Err(error @ ContextError::Git(_)) => Err(error.into()),
+        Err(error) if cannot_run(&error) => Err(error.into()),
         Err(error) => Ok(BaselineStatus::Unchecked(error.to_string())),
     }
+}
+
+/// Whether Git could not be started at all, as opposed to reporting a failure.
+fn cannot_run(error: &ContextError) -> bool {
+    matches!(
+        error,
+        ContextError::Git(
+            GitError::NotInstalled { .. } | GitError::Directory { .. } | GitError::Spawn { .. }
+        )
+    )
 }
 
 fn replaced(stored: Option<Selection>) -> SelectionStatus {

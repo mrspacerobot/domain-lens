@@ -10,7 +10,7 @@ use domain_lens::review::{
     StaleBaseline, open_review,
 };
 use sha2::{Digest, Sha256};
-use support::{TempDir, commit, git, init, runner};
+use support::{TempDir, commit, git, init, runner, wrapper};
 
 /// Branch `feature/x`, one commit ahead of `main`, and an empty state directory.
 struct Fixture {
@@ -67,6 +67,17 @@ impl Fixture {
         let head = commit(&self.repo, "m.txt", "m");
         git(&self.repo, &["checkout", "--quiet", "feature/x"]);
         head
+    }
+
+    /// Opens the stored selection with a `git` stand-in running `after`.
+    fn reopen_after(&self, after: &str) -> Result<OpenedReview, ReviewError> {
+        let state = self.state();
+        let program = wrapper(self.temp.path(), after);
+        let request = OpenRequest {
+            state_dir: Some(&state),
+            ..OpenRequest::default()
+        };
+        open_review(&runner(&self.repo).program(program), request)
     }
 
     fn selection_files(&self) -> Vec<PathBuf> {
@@ -358,4 +369,34 @@ fn the_context_id_follows_the_documented_encoding() {
         .collect();
 
     assert_eq!(context.context_id.as_str(), expected);
+}
+
+#[test]
+fn a_failing_merge_base_check_keeps_the_stored_base_unchecked() {
+    let fixture = Fixture::new();
+    fixture.open(Some("main")).unwrap();
+
+    let after = "case \"$*\" in *'merge-base --all'*) echo boom >&2; status=128;; esac";
+    let review = fixture
+        .reopen_after(after)
+        .expect("the stored base is usable");
+
+    assert_eq!(base_of(&review), fixture.base);
+    let BaselineStatus::Unchecked(reason) = review.baseline else {
+        panic!("{:?}", review.baseline);
+    };
+    assert!(reason.contains("boom"), "{reason}");
+}
+
+#[test]
+fn git_that_cannot_be_started_is_still_fatal() {
+    let fixture = Fixture::new();
+    fixture.open(Some("main")).unwrap();
+
+    // The stand-in removes itself just before the optional check.
+    let error = fixture
+        .reopen_after("case \"$*\" in *--is-ancestor*) rm \"$0\";; esac")
+        .unwrap_err();
+
+    assert!(error.to_string().contains("not installed"), "{error}");
 }
