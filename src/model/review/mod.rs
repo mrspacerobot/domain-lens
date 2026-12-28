@@ -9,6 +9,9 @@ pub use context::{
     SnapshotRef, TargetRef, Worktree,
 };
 pub use file_state::{
-    ContentId, ContentKind, FileMode, FileState, FileStateError, FileVersion, IndexState, Stage,
+    Conflict, ContentId, ContentKind, FileMode, FileState, FileStateError, FileVersion, IndexState,
+    Stage,
 };
-pub use inventory_path::{InventoryPath, PathBytes, UnrepresentableReason};
+pub use inventory_path::{
+    InventoryPath, InventoryPathError, PathBytes, UnrepresentablePath, UnrepresentableReason,
+};

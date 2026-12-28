@@ -2,7 +2,7 @@
 
 ## How we work
 
-Follow [TEACHING.md](../TEACHING.md) for the teaching workflow. It requires browser lessons in both text and voice sessions, one small step at a time, and the accelerated loop: once the developer grasps a concept, the tutor writes the code and explains it. The generated lesson page is `%TEMP%\domain-lens-rust-lesson.html`.
+Follow [TEACHING.md](../TEACHING.md) for the teaching workflow. It requires browser lessons in both text and voice sessions, one small step at a time, and the accelerated loop: once the developer grasps a concept, the tutor writes the code and explains it. The generated lesson page is `${XDG_RUNTIME_DIR:-/tmp}/domain-lens-rust-lesson.html`, opened with `xdg-open`.
 
 ## Concepts covered
 

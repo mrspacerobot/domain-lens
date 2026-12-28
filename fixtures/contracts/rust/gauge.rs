@@ -39,3 +39,12 @@ impl Measure for SnowGauge {
 pub fn labelled<T: Display>(value: T) -> String {
     value.to_string()
 }
+
+impl SnowGauge
+where
+    SnowGauge: Display,
+{
+    pub fn is_bare(&self) -> bool {
+        self.depth_cm == 0
+    }
+}

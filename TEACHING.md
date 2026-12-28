@@ -4,7 +4,7 @@ These instructions apply whenever the assistant acts as a Rust tutor or code rev
 
 ## Browser is the teaching surface
 
-- Display lessons in `%TEMP%\domain-lens-rust-lesson.html`. Resolve `%TEMP%` from the current Windows environment. Keep this generated page outside the repository.
+- Display lessons in `${XDG_RUNTIME_DIR:-/tmp}/domain-lens-rust-lesson.html`, opened with `xdg-open`. Expand the path in the current shell before writing. Keep this generated page outside the repository.
 - Create the page if missing. At the start or resumption of tutoring, update it to the current step and open it in the browser. Reopen it when the developer asks. Use the normal permission mechanism if browser launch requires approval.
 - Update the page before presenting each new teaching step, concept explanation, answer to a learning question, or compiler/test review. Do not put the teaching only in chat or assume an embedded editor is visible.
 - Keep the current lesson prominent. Include the purpose, exact file, smallest useful syntax hint, next action, check command, and actual results when available. Explain unfamiliar syntax and compiler feedback at the developer's level.

@@ -176,7 +176,26 @@
           },
           "detail": {
             "kind": "implementation",
-            "type_parameters": [],
+            "blocks": [
+              {
+                "range": {
+                  "path": "fixtures/contracts/rust/gauge.rs",
+                  "line_start": 17,
+                  "line_end": 25
+                },
+                "type_parameters": []
+              },
+              {
+                "range": {
+                  "path": "fixtures/contracts/rust/gauge.rs",
+                  "line_start": 43,
+                  "line_end": 50
+                },
+                "type_parameters": [
+                  "SnowGauge: Display"
+                ]
+              }
+            ],
             "trait_name": null
           }
         },
@@ -254,7 +273,16 @@
           },
           "detail": {
             "kind": "implementation",
-            "type_parameters": [],
+            "blocks": [
+              {
+                "range": {
+                  "path": "fixtures/contracts/rust/gauge.rs",
+                  "line_start": 27,
+                  "line_end": 31
+                },
+                "type_parameters": []
+              }
+            ],
             "trait_name": "Display"
           }
         },
@@ -311,7 +339,16 @@
           },
           "detail": {
             "kind": "implementation",
-            "type_parameters": [],
+            "blocks": [
+              {
+                "range": {
+                  "path": "fixtures/contracts/rust/gauge.rs",
+                  "line_start": 33,
+                  "line_end": 37
+                },
+                "type_parameters": []
+              }
+            ],
             "trait_name": "Measure"
           }
         },
@@ -376,6 +413,35 @@
               "return_type": {
                 "status": "declared",
                 "text": "String"
+              }
+            }
+          }
+        },
+        {
+          "symbol": {
+            "language": "rust",
+            "path": "fixtures/contracts/rust/gauge.rs",
+            "scope": [
+              "SnowGauge"
+            ],
+            "kind": "method",
+            "name": "is_bare",
+            "signature": null
+          },
+          "range": {
+            "path": "fixtures/contracts/rust/gauge.rs",
+            "line_start": 47,
+            "line_end": 49
+          },
+          "detail": {
+            "kind": "method",
+            "receiver": "&self",
+            "callable": {
+              "type_parameters": [],
+              "parameters": [],
+              "return_type": {
+                "status": "declared",
+                "text": "bool"
               }
             }
           }

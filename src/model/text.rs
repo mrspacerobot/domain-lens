@@ -17,6 +17,16 @@ pub(crate) fn is_present(text: &str) -> bool {
     !text.trim().is_empty()
 }
 
+/// Reads a defaulted list, treating `null` like an absent field.
+pub(crate) fn null_as_empty<'de, D, T>(deserializer: D) -> Result<Vec<T>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+    T: serde::Deserialize<'de>,
+{
+    let list: Option<Vec<T>> = serde::Deserialize::deserialize(deserializer)?;
+    Ok(list.unwrap_or_default())
+}
+
 pub(crate) fn is_commit_id(text: &str) -> bool {
     matches!(text.len(), 40 | 64) && is_lower_hex(text)
 }
@@ -72,3 +82,10 @@ macro_rules! validated_text {
 }
 
 pub(crate) use validated_text;
+
+validated_text!(
+    /// Text that says something: not empty and not only white space.
+    NonBlankText,
+    is_present,
+    "non-blank text"
+);

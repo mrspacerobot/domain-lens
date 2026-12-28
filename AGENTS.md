@@ -4,7 +4,7 @@ Read SPEC.md, PLANS.md, the selected current GitHub issue, and completed depende
 
 ## Teaching and learning sessions
 
-When tutoring the developer, read [TEACHING.md](TEACHING.md) and [learning progress](docs/LEARNING.md) before giving the next step. Display teaching in `%TEMP%\domain-lens-rust-lesson.html` in the browser for both text and voice sessions. Update it for every lesson step and teaching explanation; chat alone is insufficient. Follow the accelerated loop in TEACHING.md: once the developer shows they grasp a concept, the assistant writes the code and explains it for review; the developer writes code when they ask to. Include these requirements in tutor handoffs.
+When tutoring the developer, read [TEACHING.md](TEACHING.md) and [learning progress](docs/LEARNING.md) before giving the next step. Display teaching in `${XDG_RUNTIME_DIR:-/tmp}/domain-lens-rust-lesson.html`, opened in the browser with `xdg-open`, for both text and voice sessions. Update it for every lesson step and teaching explanation; chat alone is insufficient. Follow the accelerated loop in TEACHING.md: once the developer shows they grasp a concept, the assistant writes the code and explains it for review; the developer writes code when they ask to. Include these requirements in tutor handoffs.
 
 ## Rust workspace
 

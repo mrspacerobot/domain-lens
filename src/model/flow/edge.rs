@@ -1,6 +1,8 @@
 use std::fmt::{Display, Formatter};
 
 use super::NodeId;
+use crate::model::text::null_as_empty;
+use crate::model::{InvalidText, NonBlankText};
 use crate::source::SourceCodeRange;
 
 #[derive(Clone, Debug, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
@@ -29,28 +31,29 @@ pub enum EdgeKind {
 
 /// A type as the agent states it. The string `unknown` means unavailable.
 #[derive(Clone, Debug, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
-#[serde(from = "String", into = "String")]
+#[serde(try_from = "String", into = "String")]
 pub enum TypeText {
-    Stated(String),
+    Stated(NonBlankText),
     Unknown,
 }
 
 const UNKNOWN_TYPE: &str = "unknown";
 
-impl From<String> for TypeText {
-    fn from(text: String) -> Self {
+impl TryFrom<String> for TypeText {
+    type Error = InvalidText;
+
+    fn try_from(text: String) -> Result<Self, Self::Error> {
         if text == UNKNOWN_TYPE {
-            Self::Unknown
-        } else {
-            Self::Stated(text)
+            return Ok(Self::Unknown);
         }
+        NonBlankText::new(text).map(Self::Stated)
     }
 }
 
 impl From<TypeText> for String {
     fn from(text: TypeText) -> Self {
         match text {
-            TypeText::Stated(text) => text,
+            TypeText::Stated(text) => text.into(),
             TypeText::Unknown => UNKNOWN_TYPE.to_owned(),
         }
     }
@@ -157,7 +160,7 @@ struct EdgeWire {
     #[serde(skip_serializing_if = "Option::is_none")]
     output: Option<Output>,
     confidence: Confidence,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "null_as_empty")]
     evidence: Vec<SourceCodeRange>,
     #[serde(skip_serializing_if = "Option::is_none")]
     data: Option<String>,
