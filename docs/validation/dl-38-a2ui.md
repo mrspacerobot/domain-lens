@@ -2,7 +2,7 @@
 
 Date: 2026-12-28. Linux 7.4.0-6-cachyos, cargo and rustc 1.100.1.
 
-**Tested revision:** `50e9ee2` (branch `issue-38-a2ui-prototype`), clean
+**Tested revision:** `ec9be33` (branch `issue-38-a2ui-prototype`), clean
 working tree. This document and the decision were committed afterwards and
 change no code.
 
@@ -36,9 +36,9 @@ In `experiments/a2ui/`:
 | Command | Result |
 |---|---|
 | `cargo fmt --check` | clean |
-| `cargo test --locked` | 45 passed, 0 failed: conformance 2, hostile 17, render 9, review findings 11, schema 6 |
+| `cargo test --locked` | 51 passed, 0 failed: conformance 2, hostile 17, marked 3, render 9, review findings 14, schema 6 |
 | `cargo clippy --locked --all-targets -- -D warnings` | clean |
-| `unshare -rn cargo test --locked --offline` | 45 passed |
+| `unshare -rn cargo test --locked --offline` | 51 passed |
 
 In `probes/`: `cargo fmt --check`, clippy as above and `cargo run --locked`.
 In `probes/libraries/`: `cargo fmt --check`, `cargo clippy --locked --release
@@ -46,7 +46,7 @@ In `probes/libraries/`: `cargo fmt --check`, `cargo clippy --locked --release
 `ulimit -c 0 -v 6000000; target/release/a2ui-library-probes`.
 
 In the repository root: `cargo fmt --check`, `cargo check --locked`,
-`cargo test --locked` (84 passed), `cargo clippy --locked --all-targets -- -D
+`cargo test --locked` (85 passed), `cargo clippy --locked --all-targets -- -D
 warnings`, `cargo run --locked -- --help`, and `git diff --check ab325fd HEAD`
 (a `.gitattributes` exempts the patch file, whose trailing spaces are part of
 the diff format).
@@ -72,6 +72,49 @@ pass.
 The flag placement rule is covered by
 `the_flag_list_is_above_the_layout_and_shown_once` and
 `a_rejected_surface_still_says_the_flags_are_unavailable`.
+
+### Second review
+
+A review of those fixes reported three more defects. Their tests were run
+before the fixes, with `ReviewState::input` given a screen size that nothing
+read yet, and failed:
+
+| Finding | Test | Failure before the fix |
+|---|---|---|
+| `mark` marks a flag that is off screen | `mark_first_brings_a_hidden_flag_into_view` | header said a flag was looked at |
+| A long ID pushes out the file or flow | `long_ids_do_not_push_out_the_file_or_the_flow` | flow and path missing |
+| Agent text drawn unmarked | the three tests in `tests/marked.rs` | unmarked rows in a valid surface, a layout problem and an unknown catalog |
+
+`a_flag_being_read_is_marked_at_once` guards the other side of the first rule
+and passed before and after. A flag counts as on screen when the lines that
+name it (level, component, flow, file, source) all are, or when the screen holds
+nothing but that flag, as while reading a long reason.
+
+`tests/marked.rs` fills agent fields with `Ω`, which the tool never writes, at
+widths 30, 80 and 200, and fails on any row holding one without `┆` before it.
+
+### Where agent text reaches the screen
+
+The view holds agent text only as `AgentText`, which has no `Display` and no
+accessor: `AgentText::marked`, which adds `┆`, is how it is drawn. (`{:?}` still
+prints it, and the decoder's raw strings exist before the view is built.)
+
+| Path | Drawn as |
+|---|---|
+| `Text` component, literal or bound (string, number, boolean) | marked block |
+| Flag reason | marked block |
+| Flag node ID, flow ID, file path, source path and lines | one labelled, marked line each |
+| Component IDs, type names, property and reserved key names, child IDs, in notices | marked line under the host sentence |
+| Binding paths, in notices | marked line |
+| Catalog ID (surface or component), version value | marked line |
+| serde and decoder messages (message shape, data model, unreadable keys, duplicate flag ID) | marked line |
+
+Never drawn: surface ID, metadata, generation context, flag IDs, flow, system,
+node and edge labels, except where a binding shows one as a `Text` block. The
+header holds only counts. Message kinds, property names and limits in host
+sentences are constants of the program. Command-line errors quote only the
+developer's own arguments. A new library's error messages would need to enter as
+`AgentText`; the prototype uses none.
 
 ## Library probes
 
@@ -141,11 +184,11 @@ component. It is not an A2UI `action` property, function or event.
 
 ### Readable messages
 
-| Input | Shown |
-|---|---|
-| Unknown component | ``Unknown component `SystemMap` (`map`) is not shown.`` |
-| Missing child | `` `root` names a child `gone` that does not exist. `` |
-| Version 0.9 | `This surface uses A2UI version "0.9"; Domain Lens reads 1.0 only.` |
+| Input | Host sentence | Marked lines under it |
+|---|---|---|
+| Unknown component | `Unknown component, not shown.` | type `SystemMap`, component `map` |
+| Missing child | `A component names a child that does not exist.` | component `root`, child `gone` |
+| Version 0.9 | `Unsupported A2UI version; Domain Lens reads 1.0 only.` | version `"0.9"` |
 
 Other hostile input, in `tests/hostile.rs`:
 
@@ -261,7 +304,8 @@ suite, not case by case; some cases in `data_model_pointers` or
 - Fuzzing.
 - Transitive dependency licences and security advisories.
 - macOS and Windows; Rust 1.88 and 1.97 themselves (only 1.100.1 was used).
-- The review fixes and the library evaluation have not been reviewed again.
+- The second round of fixes and the library evaluation have not been reviewed
+  again.
 - `a2ui-rs`: its own tests and our conformance subset were not run against it,
   and its relaxed validation rules were not tried.
 
@@ -276,13 +320,13 @@ Domain Lens · flags: 1 look first, 1 check, 0 looked at
 ┌ surface from the agent ──────────────────────────────────────────────────────┐
 │REVIEW FLAGS                                                                  │
 │LOOK FIRST · risk · raised by the code review agent                           │
-│    file examples/ski_flow.py                                                 │
-│    examples/ski_flow.py:14-14                                                │
+│    file      ┆ examples/ski_flow.py                                          │
+│    source    ┆ examples/ski_flow.py:14-14                                    │
 │    ┆ The resort name reaches the gateway without a check that it is one we   │
 │    ┆ serve.                                                                  │
 │CHECK · question · raised by the implementing agent                           │
-│    component service                                                         │
-│    examples/ski_flow.py:22-22                                                │
+│    component ┆ service                                                       │
+│    source    ┆ examples/ski_flow.py:22-22                                    │
 │    ┆ fetch returns a plain int. If a gateway switched to inches, nothing here│
 │    ┆ would fail.                                                             │
 │                                                                              │
@@ -305,12 +349,12 @@ Domain Lens · flags: 1 look first, 1 check, 0 looked at
 ┌ surface from the agent ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 │REVIEW FLAGS                                                                                                                              │
 │LOOK FIRST · risk · raised by the code review agent                                                                                       │
-│    file examples/ski_flow.py                                                                                                             │
-│    examples/ski_flow.py:14-14                                                                                                            │
+│    file      ┆ examples/ski_flow.py                                                                                                      │
+│    source    ┆ examples/ski_flow.py:14-14                                                                                                │
 │    ┆ The resort name reaches the gateway without a check that it is one we serve.                                                        │
 │CHECK · question · raised by the implementing agent                                                                                       │
-│    component service                                                                                                                     │
-│    examples/ski_flow.py:22-22                                                                                                            │
+│    component ┆ service                                                                                                                   │
+│    source    ┆ examples/ski_flow.py:22-22                                                                                                │
 │    ┆ fetch returns a plain int. If a gateway switched to inches, nothing here would fail.                                                │
 │                                                                                                                                          │
 │┆ How a ski report request reads the snowfall.                                                                                            │
@@ -350,24 +394,24 @@ Domain Lens · flags: 1 look first, 1 check, 0 looked at · problems: 3
 ┌ surface from the agent ──────────────────────────────────────────────────────┐
 │REVIEW FLAGS                                                                  │
 │LOOK FIRST · risk · raised by the code review agent                           │
-│    file examples/ski_flow.py                                                 │
-│    examples/ski_flow.py:14-14                                                │
+│    file      ┆ examples/ski_flow.py                                          │
+│    source    ┆ examples/ski_flow.py:14-14                                    │
 │    ┆ The resort name reaches the gateway without a check that it is one we   │
 │    ┆ serve.                                                                  │
 │CHECK · question · raised by the implementing agent                           │
-│    component service                                                         │
-│    examples/ski_flow.py:22-22                                                │
+│    component ┆ service                                                       │
+│    source    ┆ examples/ski_flow.py:22-22                                    │
 │    ┆ fetch returns a plain int. If a gateway switched to inches, nothing here│
 │    ┆ would fail.                                                             │
 │                                                                              │
 │┆ This layout has mistakes. The flags survive them.                           │
 │                                                                              │
-│! Unknown component `SystemMap` (`map`) is not shown.                         │
+│! Unknown component, not shown.                                               │
+│!   type ┆ SystemMap                                                          │
+│!   component ┆ map                                                           │
 │                                                                              │
-│! `root` names a child `gone` that does not exist.                            │
-│                                                                              │
-│! `unit`: nothing is at `/flows/0/owner`.                                     │
-│                                                                              │
+│! A component names a child that does not exist.                              │
+│!   component ┆ root                                                          │
 └──────────────────────────────────────────────────────────────────────────────┘
 up/down: scroll · next/previous: choose a flag · mark: looked at
 ```
@@ -379,27 +423,27 @@ Domain Lens · flags: 1 look first, 1 check, 0 looked at · problems: 3
 ┌ surface from the agent ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 │REVIEW FLAGS                                                                                                                              │
 │LOOK FIRST · risk · raised by the code review agent                                                                                       │
-│    file examples/ski_flow.py                                                                                                             │
-│    examples/ski_flow.py:14-14                                                                                                            │
+│    file      ┆ examples/ski_flow.py                                                                                                      │
+│    source    ┆ examples/ski_flow.py:14-14                                                                                                │
 │    ┆ The resort name reaches the gateway without a check that it is one we serve.                                                        │
 │CHECK · question · raised by the implementing agent                                                                                       │
-│    component service                                                                                                                     │
-│    examples/ski_flow.py:22-22                                                                                                            │
+│    component ┆ service                                                                                                                   │
+│    source    ┆ examples/ski_flow.py:22-22                                                                                                │
 │    ┆ fetch returns a plain int. If a gateway switched to inches, nothing here would fail.                                                │
 │                                                                                                                                          │
 │┆ This layout has mistakes. The flags survive them.                                                                                       │
 │                                                                                                                                          │
-│! Unknown component `SystemMap` (`map`) is not shown.                                                                                     │
+│! Unknown component, not shown.                                                                                                           │
+│!   type ┆ SystemMap                                                                                                                      │
+│!   component ┆ map                                                                                                                       │
 │                                                                                                                                          │
-│! `root` names a child `gone` that does not exist.                                                                                        │
+│! A component names a child that does not exist.                                                                                          │
+│!   component ┆ root                                                                                                                      │
+│!   child ┆ gone                                                                                                                          │
 │                                                                                                                                          │
-│! `unit`: nothing is at `/flows/0/owner`.                                                                                                 │
-│                                                                                                                                          │
-│                                                                                                                                          │
-│                                                                                                                                          │
-│                                                                                                                                          │
-│                                                                                                                                          │
-│                                                                                                                                          │
+│! Nothing is at a bound path.                                                                                                             │
+│!   component ┆ unit                                                                                                                      │
+│!   path ┆ /flows/0/owner                                                                                                                 │
 │                                                                                                                                          │
 │                                                                                                                                          │
 │                                                                                                                                          │
@@ -425,8 +469,8 @@ Domain Lens · flags unavailable · problems: 1
 │REVIEW FLAGS                                                                  │
 │  Unavailable. This does not mean there are none.                             │
 │                                                                              │
-│! This surface uses A2UI version "0.9"; Domain Lens reads 1.0 only.           │
-│                                                                              │
+│! Unsupported A2UI version; Domain Lens reads 1.0 only.                       │
+│!   version ┆ "0.9"                                                           │
 │                                                                              │
 │                                                                              │
 │                                                                              │
@@ -454,8 +498,8 @@ Domain Lens · flags unavailable · problems: 1
 │REVIEW FLAGS                                                                                                                              │
 │  Unavailable. This does not mean there are none.                                                                                         │
 │                                                                                                                                          │
-│! This surface uses A2UI version "0.9"; Domain Lens reads 1.0 only.                                                                       │
-│                                                                                                                                          │
+│! Unsupported A2UI version; Domain Lens reads 1.0 only.                                                                                   │
+│!   version ┆ "0.9"                                                                                                                       │
 │                                                                                                                                          │
 │                                                                                                                                          │
 │                                                                                                                                          │

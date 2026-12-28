@@ -37,13 +37,16 @@ The facts that decide it:
 2. It rejected, with a message and without crashing, every structural hostile
    case: cycles, a missing child, duplicate IDs, depth, 4^20 shared children and
    nested list templates.
-3. It would replace about 520 of our roughly 750 lines of protocol checks and
-   messages: `graph.rs`, `binding.rs`, `catalog.rs`, about 115 lines of
+3. It would replace about 550 of our roughly 800 lines of protocol checks and
+   messages: `graph.rs`, `binding.rs`, `catalog.rs`, about 145 lines of
    `problem.rs` and the binding code in `resolve.rs`. About 40 lines of glue
    replace them.
-4. An independent review found eight defects in about 1,300 lines of our
-   prototype. That is evidence of what owning this code costs. Two of the eight
-   are in code this recommendation drops.
+4. Independent reviews found eleven defects in our prototype: eight in about
+   1,300 lines, then three more in the host code after those fixes. That is
+   evidence of what owning this code costs. **`a2ui-rs` would have avoided two
+   of the eleven**, the silent cap on layout problems and the refused
+   per-component catalog; the other nine are in host code we write with either
+   choice.
 
 ## Weaknesses of this recommendation
 
@@ -57,7 +60,7 @@ The facts that decide it:
   prototype showed the good parts and every notice. Spec allows either; a
   relaxed mode (`allow_unknown_elements`) was not tried.
 - **Messages quote agent text as it is**, including line breaks and escape
-  characters. The host must pass each one through `SafeText::line`.
+  characters. The host must pass each one through `AgentText`.
 - **Silent where the prototype spoke:** text bound to nothing is blank, and
   bound to a list prints as JSON (both as 1.0 says). A child listed twice is
   shown twice, up to the library's limit of 10,000 nodes.
@@ -72,7 +75,7 @@ The facts that decide it:
 | Speaks current 1.0 | The subset we wrote | Yes | No (`path`); a fork must rewrite it |
 | Builds here | Yes | Yes, with Rust 1.97 | No (libchafa) unless patched |
 | Cycle, depth, 4^20 expansion | Message | Message | Fork: stack overflow or no output |
-| Protocol code we own | about 750 lines | about 230 and 40 of glue | ours plus about 13,300 of theirs |
+| Protocol code we own | about 800 lines | about 250 and 40 of glue | ours plus about 13,300 of theirs |
 | Crates in the normal tree | 46 | about 110 | 226 |
 
 `a2ui` is the only one with a Ratatui renderer. It cannot read a 1.0 binding,
@@ -116,7 +119,7 @@ schemas changed four times after that date.
 | `a2ui-rs` | We wait for a release, then update the pin and the catalog. It has followed upstream to 18 December so far |
 | `a2ui` | None released for six months, and `@path` is still unsupported |
 
-**Maintenance cost of the recommendation:** about 230 lines of gate and
+**Maintenance cost of the recommendation:** about 250 lines of gate and
 messages, about 40 of glue, the host, rendering and command-line code, and a
 catalog file. On each protocol bump: update the pin and the copied schemas, run
 the tests and the library probes.
@@ -140,8 +143,11 @@ the tests and the library probes.
 - Data checked apart from layout, so a broken layout falls back to the default
   review with the flags. The prototype's fallback is only the flag list and the
   reason; DL-39 must supply the full default review.
-- `SafeText` as the only way agent text and library messages reach the screen:
-  quoted text on one line, every line of a notice marked, agent text marked `┆`.
+- `AgentText` as the only type that carries agent text to the screen. It has no
+  `Display` and drawing it adds the `┆` mark, so a host sentence cannot quote it
+  by mistake. A library's error message is agent text too.
+- Agent values on their own labelled lines, each bounded on its own.
+- Marking a flag as looked at only while that flag is on screen.
 - Host-owned header, and the flag list pinned above the layout.
 - **`ReviewFlags` becomes a reference.** The list is already at the top, so the
   component draws one line that points to it and never the list again. Recommended
@@ -156,15 +162,23 @@ the tests and the library probes.
 **Rust version.** Raise the root package's `rust-version` to 1.97 when the
 library enters the product.
 
-## Review findings not fixed
+## Review findings
 
-Six of the eight findings are fixed in the prototype, each with a test. Two are
-in code that adopting `a2ui-rs` removes and are recorded only:
+Nine of the eleven findings are fixed in the prototype, each with a test. The
+last three came from a review of the first fixes:
+
+- `mark` marked a selected flag that had been scrolled off screen.
+- A long node or flow ID pushed the file name or the flow off a flag's line.
+- Node IDs, flow IDs and paths were drawn without the agent mark, so a node
+  could be named to read as the tool's own statement. Messages quoted agent
+  text inside host sentences the same way.
+
+Two are in code that adopting `a2ui-rs` removes, and are recorded only:
 
 - After 50 layout problems the rest are dropped silently and the header counts
   50 (`decode/graph.rs`). `a2ui-rs` reports one error and rejects the layout.
 - A valid surface that names the catalog on each component, not on the surface,
-  loses its layout with ``Unknown catalog ``.`` (`decode/catalog.rs`).
+  loses its layout with an unknown-catalog message (`decode/catalog.rs`).
   `a2ui-rs` accepts it.
 
 If the developer keeps our own checks instead, both need fixing.
