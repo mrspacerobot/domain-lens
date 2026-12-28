@@ -533,3 +533,30 @@ fn an_empty_temp_dir_setting_counts_as_unset() {
     assert!(output.status.success(), "{stderr}");
     assert!(String::from_utf8_lossy(&output.stdout).contains("sub/a"));
 }
+
+#[test]
+fn an_optional_clean_filter_error_prevents_a_worktree_rename_pairing() {
+    let repo = Repo::new(&[
+        (".gitattributes", "new.txt filter=failed\n"),
+        ("old.txt", "unchanged raw text\n"),
+    ]);
+    fs::rename(repo.dir.join("old.txt"), repo.dir.join("new.txt")).unwrap();
+    repo.git(&["add", "--intent-to-add", "new.txt"]);
+    repo.git(&["config", "filter.failed.clean", "false"]);
+
+    let inventory = repo.list();
+
+    assert!(
+        inventory
+            .warnings
+            .iter()
+            .any(|warning| warning.contains("renames in the working tree could not be detected"))
+    );
+    let [new, old] = &inventory.entries[..] else {
+        panic!("expected an unreadable new path and an old path: {inventory:?}");
+    };
+    assert_eq!(path(new), "new.txt");
+    assert!(new.labels().contains(&Label::Unreadable));
+    assert_eq!(path(old), "old.txt");
+    assert!(old.labels().contains(&Label::Deleted));
+}

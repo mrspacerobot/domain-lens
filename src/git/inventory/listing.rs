@@ -281,7 +281,7 @@ fn renames(
     place: &str,
     warnings: &mut Vec<String>,
 ) -> Result<Renames, InventoryError> {
-    if !output.status.success() {
+    if !output.status.success() || has_errors(&output) {
         warnings.push(format!(
             "renames in {place} could not be detected: {}",
             output.stderr_text()

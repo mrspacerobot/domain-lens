@@ -130,6 +130,15 @@ By hand, with a release build, a renamed directory of 10,000 files took 0.15 s a
 
 An empty `TMPDIR` failed the inventory; it now counts as unset (`an_empty_temp_dir_setting_counts_as_unset`).
 
+## Handoff review of the step-by-step rename design
+
+Reviewed `a51d5ac..5afd3b3`, including `8a93869`, then ran the full checks on the updated worktree based on `5afd3b3`. Debian Linux, Rust 1.101.0, Git 2.56.1. `cargo fmt --check`, `cargo check --locked`, `cargo clippy --locked --all-targets -- -D warnings`, `cargo run --locked -- --help` and `git diff --check` passed. `cargo test --locked` passed 228 tests with one fixture subprocess test ignored.
+
+| Finding | Fix and regression evidence |
+|---|---|
+| A file ignored after it was renamed or removed could reappear at its old path and obscure a real deletion. | Read ordinary working files that Git lists in the index, intent-to-add entries, or non-ignored untracked files. `ignored_replacements_do_not_reappear_at_renamed_or_deleted_paths` covers the rename and deletion. `an_ignored_former_submodule_still_needs_to_be_reported_as_unreadable` preserves the former-submodule report. |
+| An optional filter could report an error while Git exited successfully with a rename based on raw bytes. | Report the failed comparison and keep both paths. `an_optional_clean_filter_error_prevents_a_worktree_rename_pairing` covers the reported error, unreadable new path, and retained deletion. |
+
 ## Commands and results
 
 Linux (CachyOS, kernel 7.4.0-6), `rustc` and `cargo` 1.100.1, Git 2.98.0, run as an ordinary user.

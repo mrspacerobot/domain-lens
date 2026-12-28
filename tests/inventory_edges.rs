@@ -211,6 +211,33 @@ fn both_names_of_a_rename_are_findable() {
 }
 
 #[test]
+fn ignored_replacements_do_not_reappear_at_renamed_or_deleted_paths() {
+    let repo = Repo::new(&[("old.txt", "original\n"), ("removed.txt", "removed\n")]);
+    let base = repo.head();
+    repo.git(&["mv", "old.txt", "new.txt"]);
+    repo.commit_index("rename");
+    repo.git(&["rm", "--quiet", "removed.txt"]);
+    repo.write(".git/info/exclude", b"old.txt\nremoved.txt\n");
+    repo.write("old.txt", b"replacement\n");
+    repo.write("removed.txt", b"removed\n");
+
+    let inventory = repo.list_with(&runner(&repo.dir), &base);
+
+    let entries: Vec<_> = inventory
+        .entries
+        .iter()
+        .map(|entry| (path(entry), entry.labels()))
+        .collect();
+    assert_eq!(
+        entries,
+        [
+            ("new.txt", vec![Label::Renamed, Label::Committed]),
+            ("removed.txt", vec![Label::Deleted, Label::Staged]),
+        ],
+    );
+}
+
+#[test]
 fn a_sha256_repository_is_listed() {
     let temp = TempDir::new();
     let dir = temp.path().join("repo");
@@ -364,6 +391,26 @@ fn an_untracked_file_in_a_submodule_counts_even_when_status_hides_it() {
     let inventory = repo.list();
 
     assert!(only(&inventory).labels().contains(&Label::Modified));
+}
+
+#[test]
+fn an_ignored_former_submodule_still_needs_to_be_reported_as_unreadable() {
+    let (repo, module) = repository_with_module();
+    repo.git(&["rm", "--cached", "--quiet", "module"]);
+    repo.write(".git/info/exclude", b"module\n");
+
+    let inventory = repo.list();
+
+    let entry = only(&inventory);
+    assert_eq!(entry.net(), NetChange::Unknown);
+    assert!(entry.unreadable_reasons()[0].contains("not checked"));
+
+    fs::remove_dir_all(module).unwrap();
+    repo.write("module", b"ignored replacement\n");
+
+    let inventory = repo.list();
+
+    assert_eq!(only(&inventory).labels(), [Label::Deleted, Label::Staged]);
 }
 
 #[test]

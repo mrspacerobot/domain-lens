@@ -91,9 +91,17 @@ pub(super) fn read(
 
 impl Scan<'_> {
     fn visit(&mut self, path: Vec<u8>) -> Result<(), InventoryError> {
+        let listed = self.listing.index.contains_key(&path)
+            || self.listing.intent_to_add.contains(&path)
+            || self.listing.untracked.contains(&path);
+        // A former submodule may still have a checkout even if Git ignores its
+        // path. Other files absent from the current Git listing are out of scope.
+        if !listed && !self.committed_submodule(&path) {
+            return Ok(());
+        }
         let reading = match probe(self.git.dir(), &path) {
-            Ok(Kind::File) => return self.visit_file(path),
-            Ok(Kind::Symlink) => return self.visit_symlink(path),
+            Ok(Kind::File) if listed => return self.visit_file(path),
+            Ok(Kind::Symlink) if listed => return self.visit_symlink(path),
             Ok(Kind::Repository) => Some(self.repository(&path)?),
             // A submodule that was never checked out is an ordinary directory.
             Ok(Kind::Directory) if self.submodule_entry(&path).is_some() => {
@@ -104,7 +112,7 @@ impl Scan<'_> {
             Ok(Kind::Absent) if self.listing.skip_worktree.contains(&path) => {
                 self.as_indexed(&path)
             }
-            Ok(Kind::Absent | Kind::Directory) => None,
+            Ok(_) => None,
             Err(error) => Some(unreadable(error.to_string())),
         };
         if let Some(reading) = reading {
