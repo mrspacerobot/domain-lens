@@ -109,8 +109,11 @@ fn renamed_drafts(unplaced: &mut Unplaced, renames: &RenameSets) -> Vec<Draft> {
         .collect()
 }
 
-/// Each representation has the file under its own new name, else still under the
-/// old one, else under the name the representation before it uses.
+/// One base file has one new name, the earliest representation's: `HEAD` before
+/// the index before the working tree. A later one has its own only where the
+/// earlier name no longer exists, which is a second rename. Without a new name
+/// the file is under the old one, else under the name the representation before
+/// it uses.
 fn renamed_draft(unplaced: &mut Unplaced, renames: &RenameSets, old: &[u8]) -> Draft {
     let head = path_in(&unplaced.head, &renames.head, old, old);
     let index = path_in(&unplaced.index, &renames.index, old, &head);
@@ -129,6 +132,11 @@ fn path_in<T>(
     old: &[u8],
     previous: &[u8],
 ) -> Vec<u8> {
+    // Git can pair the old path with a mere copy of an already renamed file.
+    let still_renamed = previous != old && present.contains_key(previous);
+    if still_renamed {
+        return previous.to_vec();
+    }
     if let Some(new) = renames.get(old) {
         return new.clone();
     }

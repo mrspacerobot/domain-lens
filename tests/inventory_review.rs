@@ -17,6 +17,11 @@ fn entry_of<'a>(inventory: &'a Inventory, name: &str) -> &'a domain_lens::git::E
     found.unwrap_or_else(|| panic!("{name} is not listed"))
 }
 
+fn labels(inventory: &Inventory) -> Vec<(&str, Vec<Label>)> {
+    let entries = inventory.entries.iter();
+    entries.map(|entry| (path(entry), entry.labels())).collect()
+}
+
 /// A nested repository whose configuration runs a program when Git looks at
 /// its files. Returns the file that program creates.
 fn plant_filter(repo: &Repo, dir: &Path) -> PathBuf {
@@ -87,6 +92,41 @@ fn an_untouched_crlf_file_is_not_reported_as_unstaged() {
     let entry = only(&inventory);
     assert_eq!(entry.labels(), [Label::Modified, Label::Committed]);
     assert_eq!(entry.net(), NetChange::Differs);
+}
+
+#[test]
+fn a_staged_copy_does_not_take_over_an_earlier_rename() {
+    let repo = Repo::new(&[("old.txt", "one\ntwo\nthree\n")]);
+    let base = repo.head();
+    repo.git(&["mv", "old.txt", "new.txt"]);
+    repo.commit(&[]);
+    fs::copy(repo.dir.join("new.txt"), repo.dir.join("copy.txt")).unwrap();
+    repo.git(&["add", "copy.txt"]);
+
+    let inventory = repo.list_with(&support::runner(&repo.dir), &base);
+
+    assert_eq!(
+        labels(&inventory),
+        [
+            ("copy.txt", vec![Label::Added, Label::Staged]),
+            ("new.txt", vec![Label::Renamed, Label::Committed]),
+        ]
+    );
+}
+
+#[test]
+fn a_second_rename_is_followed() {
+    let repo = Repo::new(&[("old.txt", "one\ntwo\nthree\n")]);
+    let base = repo.head();
+    repo.git(&["mv", "old.txt", "new.txt"]);
+    repo.commit(&[]);
+    repo.git(&["mv", "new.txt", "newest.txt"]);
+
+    let inventory = repo.list_with(&support::runner(&repo.dir), &base);
+
+    let entry = only(&inventory);
+    assert_eq!(path(entry), "newest.txt");
+    assert!(entry.labels().contains(&Label::Renamed));
 }
 
 #[test]
