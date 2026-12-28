@@ -1,7 +1,9 @@
 //! The review catalog of this prototype: `Column`, `Text` and `ReviewFlags`.
 //! `catalog/review.json` states the same shapes for agents.
 
+use serde::de::DeserializeOwned;
 use serde_json::Value;
+use serde_json::value::RawValue;
 
 use super::binding::{self, TextSource as Source};
 use super::envelope::CreateSurface;
@@ -34,15 +36,15 @@ pub fn layout(created: &CreateSurface) -> Vec<Item> {
 }
 
 fn tree(created: &CreateSurface) -> Result<Vec<Item>, Problem> {
-    let catalog = created.catalog_id.as_deref().unwrap_or("");
+    let catalog: String = field(created.catalog_id.as_deref(), "catalogId", "text")?;
     if catalog != CATALOG_ID {
-        return Err(Problem::UnknownCatalog(SafeText::name(catalog)));
+        return Err(Problem::UnknownCatalog(SafeText::name(&catalog)));
     }
-    let list = created.components.as_deref().unwrap_or_default();
+    let list: Vec<Value> = field(created.components.as_deref(), "components", "a list")?;
     if list.is_empty() {
         return Err(Problem::NoComponents);
     }
-    let components = graph::index(list)?;
+    let components = graph::index(&list)?;
     let mut items = Vec::new();
     for node in graph::walk(&components, column_children) {
         match node {
@@ -51,6 +53,18 @@ fn tree(created: &CreateSurface) -> Result<Vec<Item>, Problem> {
         }
     }
     Ok(items)
+}
+
+/// An absent field is empty; one of the wrong type is a layout problem.
+fn field<T: DeserializeOwned + Default>(
+    raw: Option<&RawValue>,
+    name: &'static str,
+    expected: &'static str,
+) -> Result<T, Problem> {
+    let Some(raw) = raw else {
+        return Ok(T::default());
+    };
+    serde_json::from_str(raw.get()).map_err(|_| Problem::WrongField { name, expected })
 }
 
 fn column_children(component: &Component) -> Vec<&str> {

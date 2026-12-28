@@ -19,12 +19,17 @@ pub fn decode(raw: Option<&RawValue>) -> Result<Result<FlowDocument, Problem>, P
 }
 
 /// `FlowDocument` already refuses a `facts` key. This says so by name, and
-/// rejects the whole surface as SPEC section 6 requires.
+/// rejects the whole surface as SPEC section 6 requires. An object whose keys
+/// cannot all be read may hold one, so it is rejected too.
 fn reject_facts(json: &str) -> Result<(), Problem> {
-    let keys: Result<BTreeMap<String, IgnoredAny>, _> = serde_json::from_str(json);
-    match keys {
-        Ok(keys) if keys.contains_key("facts") => Err(Problem::WritesFacts),
-        _ => Ok(()),
+    if !json.starts_with('{') {
+        return Ok(());
+    }
+    let keys: BTreeMap<String, IgnoredAny> = serde_json::from_str(json)
+        .map_err(|error| Problem::UnreadableData(SafeText::line(&error.to_string())))?;
+    match keys.contains_key("facts") {
+        true => Err(Problem::WritesFacts),
+        false => Ok(()),
     }
 }
 
@@ -44,5 +49,5 @@ fn flow(json: &str) -> Result<FlowDocument, Problem> {
 }
 
 fn invalid(why: &str) -> Problem {
-    Problem::InvalidData(SafeText::block(why))
+    Problem::InvalidData(SafeText::line(why))
 }

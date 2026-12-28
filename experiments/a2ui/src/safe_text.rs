@@ -9,6 +9,10 @@ use std::fmt::{Display, Formatter};
 const MAX_BLOCK: usize = 4000;
 /// Longest ID, component name or path quoted in a message.
 const MAX_NAME: usize = 80;
+/// Longest one-line reason quoted from a parser.
+const MAX_LINE: usize = 400;
+/// Longest path shown, counted from its end. A Linux file name is at most 255.
+const MAX_PATH: usize = 300;
 const CUT: &str = "… (cut)";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -23,6 +27,22 @@ impl SafeText {
     /// A short single-line value such as an ID.
     pub fn name(text: &str) -> Self {
         Self(clean(text, MAX_NAME).replace('\n', " "))
+    }
+
+    /// A sentence that may quote the agent, held to one line so that it cannot
+    /// draw lines of its own.
+    pub fn line(text: &str) -> Self {
+        Self(clean(text, MAX_LINE).replace('\n', " "))
+    }
+
+    /// A path between two short host words. A long path loses its start, never
+    /// the file name or what follows it.
+    pub fn path(before: &str, path: &str, after: &str) -> Self {
+        let cut = path.chars().count().saturating_sub(MAX_PATH);
+        let mark = if cut > 0 { "…" } else { "" };
+        let tail: String = path.chars().skip(cut).collect();
+        let shown = format!("{before}{mark}{tail}{after}");
+        Self(clean(&shown, MAX_BLOCK).replace('\n', " "))
     }
 
     pub fn as_str(&self) -> &str {

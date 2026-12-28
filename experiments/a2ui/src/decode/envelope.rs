@@ -34,10 +34,11 @@ struct Message {
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub struct CreateSurface {
     pub surface_id: String,
-    pub catalog_id: Option<String>,
+    /// Raw, like `components`: a wrong type spoils the layout, not the data.
+    pub catalog_id: Option<Box<RawValue>>,
     #[serde(rename = "sendDataModel")]
     _send_data_model: Option<bool>,
-    pub components: Option<Vec<Value>>,
+    pub components: Option<Box<RawValue>>,
     pub data_model: Option<Box<RawValue>>,
     #[serde(rename = "metadata")]
     _metadata: Option<Value>,

@@ -3,7 +3,7 @@
 
 use domain_lens::model::flow::{FlagKind, FlagLevel, FlagOrigin};
 use ratatui::backend::TestBackend;
-use ratatui::layout::{Constraint, Layout};
+use ratatui::layout::{Constraint, Layout, Rect};
 use ratatui::style::{Modifier, Style};
 use ratatui::text::Line;
 use ratatui::widgets::{Block as Border, Paragraph};
@@ -15,7 +15,8 @@ use crate::safe_text::SafeText;
 
 /// Marks text the agent wrote, so it cannot pass for the list or a notice.
 const AGENT: &str = "┆ ";
-const KEYS: &str = "next/previous: choose a flag · mark: looked at";
+const KEYS: &str = "up/down: scroll · next/previous: choose a flag · mark: looked at";
+const FLAGS_ABOVE: &str = "↑ The review flags are listed at the top.";
 
 /// The body's lines and where the selected flag sits among them.
 #[derive(Default)]
@@ -26,9 +27,19 @@ struct Body {
 }
 
 impl Body {
-    fn push_agent(&mut self, text: &SafeText) {
-        for line in wrap(text.as_str(), self.width.saturating_sub(columns(AGENT))) {
-            self.lines.push(Line::raw(format!("{AGENT}{line}")));
+    fn push_agent(&mut self, indent: usize, text: &SafeText) {
+        let room = self.width.saturating_sub(indent + columns(AGENT));
+        for line in wrap(text.as_str(), room) {
+            self.lines
+                .push(Line::raw(format!("{:indent$}{AGENT}{line}", "")));
+        }
+    }
+
+    /// Every line of a notice is marked: a notice quotes agent text, and a
+    /// wrapped line of it must not read as part of the screen's own list.
+    fn push_notice(&mut self, text: &str) {
+        for line in wrap(text, self.width.saturating_sub(2)) {
+            self.lines.push(Line::styled(format!("! {line}"), bold()));
         }
     }
 
@@ -41,20 +52,36 @@ impl Body {
 }
 
 pub fn render(frame: &mut Frame, view: &View, state: &ReviewState) {
-    let [header, body, footer] = Layout::vertical([
-        Constraint::Length(1),
-        Constraint::Min(0),
-        Constraint::Length(1),
-    ])
-    .areas(frame.area());
+    let [header, body, footer] = areas(frame.area());
     frame.render_widget(Line::styled(summary(view, state), bold()), header);
     let border = Border::bordered().title(" surface from the agent ");
     let inner = border.inner(body);
     let content = content(view, state, usize::from(inner.width));
-    let scroll = scroll(&content, usize::from(inner.height));
-    let visible: Vec<_> = content.lines.into_iter().skip(scroll).collect();
+    let top = top(&content, state, usize::from(inner.height));
+    let visible: Vec<_> = content.lines.into_iter().skip(top).collect();
     frame.render_widget(Paragraph::new(visible).block(border), body);
     frame.render_widget(Line::raw(KEYS), footer);
+}
+
+/// Header, body and footer.
+fn areas(screen: Rect) -> [Rect; 3] {
+    Layout::vertical([
+        Constraint::Length(1),
+        Constraint::Min(0),
+        Constraint::Length(1),
+    ])
+    .areas(screen)
+}
+
+/// Moves the body up (negative) or down on a screen of `size`, never past
+/// either end.
+pub fn scroll_by(state: &mut ReviewState, view: &View, size: (u16, u16), lines: isize) {
+    let [_, body, _] = areas(Rect::new(0, 0, size.0, size.1));
+    let inner = Border::bordered().inner(body);
+    let content = content(view, state, usize::from(inner.width));
+    let height = usize::from(inner.height);
+    let moved = top(&content, state, height).saturating_add_signed(lines);
+    state.scroll = Some(moved.min(last_top(&content, height)));
 }
 
 /// Renders into an off-screen terminal and returns its rows as text.
@@ -101,26 +128,18 @@ fn content(view: &View, state: &ReviewState, width: usize) -> Body {
     };
     for block in &view.blocks {
         match block {
-            Block::Text(text) => body.push_agent(text),
-            Block::Notice(problem) => {
-                let text = SafeText::block(&format!("! {problem}"));
-                body.push(0, text.as_str(), bold());
-            }
-            Block::Flags { added_by_host } => {
-                flag_list(&mut body, &view.flags, state, *added_by_host);
-            }
+            Block::Text(text) => body.push_agent(0, text),
+            Block::Notice(problem) => body.push_notice(&problem.to_string()),
+            Block::Flags => flag_list(&mut body, &view.flags, state),
+            Block::FlagsAbove => body.push(0, FLAGS_ABOVE, Style::new()),
         }
         body.push(0, "", Style::new());
     }
     body
 }
 
-fn flag_list(body: &mut Body, flags: &Flags, state: &ReviewState, added: bool) {
-    let title = match added {
-        true => "REVIEW FLAGS (added by Domain Lens: the layout left them out)",
-        false => "REVIEW FLAGS",
-    };
-    body.push(0, title, bold());
+fn flag_list(body: &mut Body, flags: &Flags, state: &ReviewState) {
+    body.push(0, "REVIEW FLAGS", bold());
     match flags {
         Flags::Unavailable => {
             body.push(2, "Unavailable. This does not mean there are none.", bold());
@@ -152,18 +171,24 @@ fn flag(body: &mut Body, row: &FlagRow, state: &ReviewState, selected: bool) {
     if let Some(source) = &row.source {
         body.push(4, source.as_str(), Style::new());
     }
-    body.push(4, row.reason.as_str(), Style::new());
+    body.push_agent(4, &row.reason);
     if selected {
         body.selected = Some((start, body.lines.len()));
     }
 }
 
-/// Scrolls only as far as needed to show the selected flag.
-fn scroll(body: &Body, height: usize) -> usize {
-    match body.selected {
-        Some((start, end)) => end.saturating_sub(height).min(start),
-        None => 0,
-    }
+/// The first line shown: where the developer scrolled to, or else only as far
+/// down as the selected flag needs.
+fn top(body: &Body, state: &ReviewState, height: usize) -> usize {
+    let follow = body
+        .selected
+        .map_or(0, |(start, end)| end.saturating_sub(height).min(start));
+    state.scroll.unwrap_or(follow).min(last_top(body, height))
+}
+
+fn last_top(body: &Body, height: usize) -> usize {
+    // The last line is the space after the last block.
+    body.lines.len().saturating_sub(height + 1)
 }
 
 /// Greedy word wrap by terminal columns. Long words are split.

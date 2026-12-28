@@ -47,7 +47,7 @@ fn a_duplicate_id_makes_the_layout_unusable_but_keeps_the_flags() {
         shown.contains("Two components have the ID `root`."),
         "{shown}"
     );
-    assert!(shown.contains("added by Domain Lens"), "{shown}");
+    assert!(shown.contains("LOOK FIRST · risk"), "{shown}");
     assert!(!shown.contains("body"), "{shown}");
 }
 
@@ -203,7 +203,6 @@ fn flags_are_listed_once() {
     let message = with_components(json!([column("root", &["a", "b"]), flags("a"), flags("b")]));
     let screen = screen(&message);
     assert_eq!(screen.matches("LOOK FIRST ·").count(), 1, "{screen}");
-    assert!(prose(&screen).contains("repeats ReviewFlags"));
 }
 
 #[test]

@@ -1,14 +1,14 @@
 Domain Lens · flags: 1 look first, 1 check, 0 looked at · problems: 3
 ┌ surface from the agent ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
-│REVIEW FLAGS (added by Domain Lens: the layout left them out)                                                                             │
+│REVIEW FLAGS                                                                                                                              │
 │LOOK FIRST · risk · raised by the code review agent                                                                                       │
 │    file examples/ski_flow.py                                                                                                             │
 │    examples/ski_flow.py:14-14                                                                                                            │
-│    The resort name reaches the gateway without a check that it is one we serve.                                                          │
+│    ┆ The resort name reaches the gateway without a check that it is one we serve.                                                        │
 │CHECK · question · raised by the implementing agent                                                                                       │
 │    component service                                                                                                                     │
 │    examples/ski_flow.py:22-22                                                                                                            │
-│    fetch returns a plain int. If a gateway switched to inches, nothing here would fail.                                                  │
+│    ┆ fetch returns a plain int. If a gateway switched to inches, nothing here would fail.                                                │
 │                                                                                                                                          │
 │┆ This layout has mistakes. The flags survive them.                                                                                       │
 │                                                                                                                                          │
@@ -37,4 +37,4 @@ Domain Lens · flags: 1 look first, 1 check, 0 looked at · problems: 3
 │                                                                                                                                          │
 │                                                                                                                                          │
 └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
-next/previous: choose a flag · mark: looked at
+up/down: scroll · next/previous: choose a flag · mark: looked at

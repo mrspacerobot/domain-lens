@@ -23,6 +23,8 @@ pub enum Action {
 pub struct ReviewState {
     /// An index into the listed flags; `None` leaves the view at the top.
     pub selected: Option<usize>,
+    /// The first body line shown; `None` follows the selected flag.
+    pub scroll: Option<usize>,
     looked_at: BTreeSet<FlagId>,
 }
 
@@ -33,6 +35,9 @@ impl ReviewState {
             return None;
         };
         let last = rows.len().checked_sub(1)?;
+        if matches!(input, Input::Next | Input::Previous) {
+            self.scroll = None;
+        }
         match input {
             Input::Next => self.selected = Some(self.selected.map_or(0, |at| last.min(at + 1))),
             Input::Previous => {

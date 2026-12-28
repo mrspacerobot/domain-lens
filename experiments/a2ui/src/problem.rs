@@ -14,9 +14,14 @@ pub enum Problem {
     UnsupportedVersion(SafeText),
     UnsupportedMessage(SafeText),
     WritesFacts,
+    UnreadableData(SafeText),
     NoData,
     InvalidData(SafeText),
     UnknownCatalog(SafeText),
+    WrongField {
+        name: &'static str,
+        expected: &'static str,
+    },
     NoComponents,
     TooManyComponents {
         count: usize,
@@ -81,9 +86,6 @@ pub enum Problem {
         id: SafeText,
         path: SafeText,
     },
-    FlagsShownTwice {
-        id: SafeText,
-    },
 }
 
 /// One arm per problem, long on purpose: the compiler then refuses a new
@@ -106,9 +108,14 @@ impl Display for Problem {
                 f,
                 "The surface writes to /facts, which only Domain Lens may supply."
             ),
+            Self::UnreadableData(why) => write!(
+                f,
+                "The dataModel cannot be checked for /facts, so the surface is rejected: {why}"
+            ),
             Self::NoData => write!(f, "The surface has no dataModel, so there is no flow data."),
             Self::InvalidData(why) => write!(f, "The flow data is invalid: {why}"),
             Self::UnknownCatalog(id) => write!(f, "Unknown catalog `{id}`."),
+            Self::WrongField { name, expected } => write!(f, "`{name}` must be {expected}."),
             Self::NoComponents => write!(f, "The surface has no components."),
             Self::TooManyComponents { count, limit } => {
                 write!(
@@ -159,9 +166,6 @@ impl Display for Problem {
             }
             Self::RelativePath { id, path } => {
                 write!(f, "`{id}`: `{path}` is not an absolute path.")
-            }
-            Self::FlagsShownTwice { id } => {
-                write!(f, "`{id}` repeats ReviewFlags; flags are listed once.")
             }
         }
     }

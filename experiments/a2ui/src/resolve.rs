@@ -1,7 +1,7 @@
 //! Bindings applied: exactly what will be shown, with no terminal involved.
 
 use domain_lens::model::flow::{
-    Flag, FlagId, FlagKind, FlagLevel, FlagOrigin, FlagTarget, FlowDocument,
+    Flag, FlagId, FlagKind, FlagLevel, FlagOrigin, FlagTarget, FlowDocument, FlowId,
 };
 use serde_json::Value;
 
@@ -19,10 +19,11 @@ pub struct View {
 pub enum Block {
     Text(SafeText),
     Notice(Problem),
-    /// Where the flag list goes. There is exactly one, whatever the layout says.
-    Flags {
-        added_by_host: bool,
-    },
+    /// The flag list. The host puts it first, above anything the agent
+    /// composed, so there is exactly one.
+    Flags,
+    /// Where the layout asked for flags: a pointer to the list above.
+    FlagsAbove,
 }
 
 #[derive(Debug)]
@@ -47,7 +48,7 @@ pub struct FlagRow {
 /// The view of a rejected surface: the reason, and nothing from the surface.
 pub fn rejected(problem: Problem) -> View {
     View {
-        blocks: vec![Block::Notice(problem)],
+        blocks: vec![Block::Flags, Block::Notice(problem)],
         flags: Flags::Unavailable,
     }
 }
@@ -55,41 +56,18 @@ pub fn rejected(problem: Problem) -> View {
 pub fn resolve(surface: &Surface) -> View {
     let data = surface.data.as_ref();
     let tree = data.ok().and_then(|flow| serde_json::to_value(flow).ok());
-    let mut blocks: Vec<Block> = data.err().cloned().map(Block::Notice).into_iter().collect();
-    for item in &surface.items {
-        blocks.push(block(item, tree.as_ref(), &blocks));
-    }
+    let mut blocks = vec![Block::Flags];
+    blocks.extend(data.err().cloned().map(Block::Notice));
+    let layout = surface.items.iter();
+    blocks.extend(layout.map(|item| block(item, tree.as_ref())));
     let flags = data.map_or(Flags::Unavailable, listed);
-    keep_flags_visible(&mut blocks, &flags);
     View { blocks, flags }
 }
 
-/// A layout that leaves the flags out does not hide them: they go first.
-fn keep_flags_visible(blocks: &mut Vec<Block>, flags: &Flags) {
-    let shown = blocks.iter().any(is_flags);
-    if !shown && matches!(flags, Flags::Listed(_)) {
-        blocks.insert(
-            0,
-            Block::Flags {
-                added_by_host: true,
-            },
-        );
-    }
-}
-
-fn is_flags(block: &Block) -> bool {
-    matches!(block, Block::Flags { .. })
-}
-
-fn block(item: &Item, data: Option<&Value>, earlier: &[Block]) -> Block {
+fn block(item: &Item, data: Option<&Value>) -> Block {
     match item {
         Item::Problem(problem) => Block::Notice(problem.clone()),
-        Item::Flags { id } if earlier.iter().any(is_flags) => {
-            Block::Notice(Problem::FlagsShownTwice { id: id.clone() })
-        }
-        Item::Flags { .. } => Block::Flags {
-            added_by_host: false,
-        },
+        Item::Flags { .. } => Block::FlagsAbove,
         Item::Text { id, source } => match text(id, source, data) {
             Ok(text) => Block::Text(text),
             Err(problem) => Block::Notice(problem),
@@ -129,7 +107,8 @@ fn listed(flow: &FlowDocument) -> Flags {
 fn row(flag: &Flag) -> FlagRow {
     let source = flag.source.as_ref().map(|range| {
         let (start, end) = (range.line_start(), range.line_end());
-        SafeText::name(&format!("{}:{start}-{end}", range.repo_path().as_str()))
+        let lines = format!(":{start}-{end}");
+        SafeText::path("", range.repo_path().as_str(), &lines)
     });
     FlagRow {
         id: flag.id.clone(),
@@ -143,11 +122,20 @@ fn row(flag: &Flag) -> FlagRow {
 }
 
 fn target(target: &FlagTarget) -> SafeText {
-    SafeText::name(&match target {
-        FlagTarget::Node { node, .. } => format!("component {}", node.as_str()),
-        FlagTarget::Path(path) => format!("file {}", path.as_str()),
-        FlagTarget::NodeAndPath { node, path, .. } => {
-            format!("component {} in {}", node.as_str(), path.as_str())
+    match target {
+        FlagTarget::Node { flow, node } => SafeText::line(&component(node.as_str(), flow.as_ref())),
+        FlagTarget::Path(path) => SafeText::path("file ", path.as_str(), ""),
+        FlagTarget::NodeAndPath { flow, node, path } => {
+            let before = format!("{} in ", component(node.as_str(), flow.as_ref()));
+            SafeText::path(&before, path.as_str(), "")
         }
-    })
+    }
+}
+
+/// The flow tells apart one node ID that occurs in several flows.
+fn component(node: &str, flow: Option<&FlowId>) -> String {
+    match flow {
+        Some(flow) => format!("component {node} (flow {})", flow.as_str()),
+        None => format!("component {node}"),
+    }
 }
