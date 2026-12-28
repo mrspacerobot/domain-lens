@@ -220,3 +220,16 @@ fn a_branch_name_that_is_not_utf8_is_reported() {
         "{error}"
     );
 }
+
+#[test]
+fn a_target_that_excludes_commits_is_rejected_as_such() {
+    let (_temp, dir) = repository();
+
+    let error = resolve_target(&runner(&dir), "^main").unwrap_err();
+
+    assert!(
+        matches!(error, ContextError::InvalidTarget { .. }),
+        "{error}"
+    );
+    assert!(error.to_string().contains("excludes commits"), "{error}");
+}

@@ -62,8 +62,14 @@ pub enum ContextError {
 pub enum TargetProblem {
     Blank,
     OptionLike,
-    NotACommit { stderr: String },
-    Ambiguous { stderr: String },
+    /// `^name` means "without the history of `name`", not a commit.
+    Exclusion,
+    NotACommit {
+        stderr: String,
+    },
+    Ambiguous {
+        stderr: String,
+    },
 }
 
 /// Resolves the worktree that contains the runner's directory.
@@ -89,6 +95,9 @@ pub fn resolve_target(git: &Git, target: &str) -> Result<(TargetRef, CommitId), 
     };
     if target.starts_with('-') {
         return Err(invalid(TargetProblem::OptionLike));
+    }
+    if target.starts_with('^') {
+        return Err(invalid(TargetProblem::Exclusion));
     }
     let name = TargetRef::new(target).map_err(|_| invalid(TargetProblem::Blank))?;
     let output = verify_commit(git, target)?;
@@ -332,6 +341,10 @@ impl Display for TargetProblem {
         match self {
             Self::Blank => write!(f, "it is blank"),
             Self::OptionLike => write!(f, "it starts with `-`, so it looks like an option"),
+            Self::Exclusion => write!(
+                f,
+                "it starts with `^`, which excludes commits instead of naming one"
+            ),
             Self::NotACommit { stderr } => write!(f, "it does not name a commit\n{stderr}"),
             Self::Ambiguous { stderr } => write!(
                 f,
