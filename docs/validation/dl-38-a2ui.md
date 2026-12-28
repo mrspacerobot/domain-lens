@@ -2,7 +2,7 @@
 
 Date: 2026-12-28. Linux 7.4.0-6-cachyos, cargo and rustc 1.100.1.
 
-**Tested revision:** `ec9be33` (branch `issue-38-a2ui-prototype`), clean
+**Tested revision:** `21557a5` (branch `issue-38-a2ui-prototype`), clean
 working tree. This document and the decision were committed afterwards and
 change no code.
 
@@ -36,9 +36,9 @@ In `experiments/a2ui/`:
 | Command | Result |
 |---|---|
 | `cargo fmt --check` | clean |
-| `cargo test --locked` | 51 passed, 0 failed: conformance 2, hostile 17, marked 3, render 9, review findings 14, schema 6 |
+| `cargo test --locked` | 53 passed, 0 failed: conformance 2, hostile 17, marked 3, render 9, review findings 16, schema 6 |
 | `cargo clippy --locked --all-targets -- -D warnings` | clean |
-| `unshare -rn cargo test --locked --offline` | 51 passed |
+| `unshare -rn cargo test --locked --offline` | 53 passed |
 
 In `probes/`: `cargo fmt --check`, clippy as above and `cargo run --locked`.
 In `probes/libraries/`: `cargo fmt --check`, `cargo clippy --locked --release
@@ -115,6 +115,20 @@ header holds only counts. Message kinds, property names and limits in host
 sentences are constants of the program. Command-line errors quote only the
 developer's own arguments. A new library's error messages would need to enter as
 `AgentText`; the prototype uses none.
+
+### Pull request review
+
+The review of the published branch (PR #45) reported two defects. Both tests
+failed before the fixes; the captures did not change.
+
+| Finding | Test |
+|---|---|
+| The text export printed an extra blank after a wide character, which moved the border | `wide_characters_keep_every_row_at_the_screen_width` |
+| `mark` worked on a screen too narrow to show the flag | `mark_needs_columns_to_show_which_flag_it_is` |
+
+The body now needs 18 columns inside its border for `mark`, a 20-column screen:
+the widest field label, the agent mark and one wide character. The test refuses
+0, 2, 3 and 19 columns and accepts 20.
 
 ## Library probes
 
