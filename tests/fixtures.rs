@@ -4,13 +4,13 @@
 use std::collections::BTreeSet;
 use std::path::Path;
 
-use domain_lens::model::decode;
 use domain_lens::model::facts::{
     Coverage, Declaration, DeclarationDetail, FactDocument, FileFacts, SymbolId, SymbolKind,
     TypeFact,
 };
 use domain_lens::model::flow::{FlowDocument, NodeLocation};
 use domain_lens::model::review::{FileState, InventoryPath, SnapshotRef};
+use domain_lens::model::{NonBlankText, decode};
 use domain_lens::source::{RepoPath, SourceCodeRange};
 use serde::Deserialize;
 
@@ -59,7 +59,10 @@ fn files() -> Vec<FileFacts> {
 }
 
 fn declarations() -> Vec<Declaration> {
-    files().into_iter().flat_map(|f| f.declarations).collect()
+    files()
+        .into_iter()
+        .flat_map(|f| f.declarations().to_vec())
+        .collect()
 }
 
 /// The lines a range covers, failing if it reaches past the file.
@@ -79,7 +82,7 @@ fn words(text: &str) -> impl Iterator<Item = &str> {
 fn each_declaration_lies_in_its_file_and_names_itself() {
     for declaration in declarations() {
         let text = lines_of(declaration.range());
-        let name = declaration.symbol().name.as_str();
+        let name = declaration.symbol().name().as_str();
         // A trait implementation is named `<Type as Trait>`.
         for part in words(name).filter(|word| *word != "as") {
             assert!(words(&text).any(|w| w == part), "{name} not in {text}");
@@ -93,10 +96,10 @@ fn facts_belong_to_their_file_and_snapshot() {
         assert_eq!(document.snapshot, scenario().snapshot);
     }
     for file in files() {
-        let path = file.path.portable().expect("fixture paths are portable");
-        let declared = file.declarations.iter().map(|d| (d.symbol(), d.range()));
+        let path = file.path().portable().expect("fixture paths are portable");
+        let declared = file.declarations().iter().map(|d| (d.symbol(), d.range()));
         for (symbol, range) in declared {
-            assert_eq!((&symbol.path, &range.repo_path()), (path, path));
+            assert_eq!((symbol.path(), &range.repo_path()), (path, path));
         }
     }
 }
@@ -104,14 +107,14 @@ fn facts_belong_to_their_file_and_snapshot() {
 #[test]
 fn call_sites_imports_and_packages_point_at_their_text() {
     for file in files() {
-        for call in &file.call_sites {
+        for call in file.call_sites() {
             let name = words(&call.callee).last().expect("a callee name");
             assert!(lines_of(&call.range).contains(name), "{}", call.callee);
         }
-        for import in &file.imports {
+        for import in file.imports() {
             assert!(lines_of(&import.range).contains(&import.path));
         }
-        if let Some(package) = &file.package {
+        if let Some(package) = file.package() {
             assert!(lines_of(&package.range).contains(&package.name));
         }
     }
@@ -123,7 +126,7 @@ fn symbols_are_unique_and_every_reference_is_declared() {
     let unique: std::collections::HashSet<_> = symbols.iter().collect();
     assert_eq!(unique.len(), symbols.len());
 
-    for call in files().into_iter().flat_map(|f| f.call_sites) {
+    for call in files().into_iter().flat_map(|f| f.call_sites().to_vec()) {
         for symbol in call.caller.iter().chain(&call.candidates) {
             assert!(unique.contains(symbol), "undeclared: {symbol:?}");
         }
@@ -132,7 +135,7 @@ fn symbols_are_unique_and_every_reference_is_declared() {
 }
 
 fn named(name: &str, kind: SymbolKind) -> Vec<Declaration> {
-    let matches = |d: &Declaration| d.symbol().name.as_str() == name && d.symbol().kind == kind;
+    let matches = |d: &Declaration| d.symbol().name().as_str() == name && d.symbol().kind() == kind;
     declarations().into_iter().filter(matches).collect()
 }
 
@@ -141,14 +144,14 @@ fn overloads_and_trait_methods_have_distinct_identities() {
     let java = named("fetch", SymbolKind::Method);
     let signatures: BTreeSet<_> = java
         .iter()
-        .filter(|d| d.symbol().scope == ["SnowGateway"])
-        .map(|d| d.symbol().signature.clone())
+        .filter(|d| d.symbol().scope() == ["SnowGateway"])
+        .map(|d| d.symbol().signature().map(str::to_owned))
         .collect();
     assert_eq!(signatures.len(), 2);
 
     let scopes: BTreeSet<_> = named("reading", SymbolKind::Method)
         .iter()
-        .map(|d| d.symbol().scope.join("."))
+        .map(|d| d.symbol().scope().join("."))
         .collect();
     let expected = ["<SnowGauge as Measure>", "Measure", "SnowGauge"];
     assert_eq!(scopes, expected.map(String::from).into());
@@ -164,9 +167,11 @@ fn return_type(name: &str) -> TypeFact {
 
 #[test]
 fn implicit_unit_and_declared_void_are_not_unknown() {
-    let implicit = TypeFact::LanguageImplicit { text: "()".into() };
+    let implicit = TypeFact::LanguageImplicit {
+        text: NonBlankText::new("()").unwrap(),
+    };
     let void = TypeFact::Declared {
-        text: "void".into(),
+        text: NonBlankText::new("void").unwrap(),
     };
 
     assert_eq!(return_type("reset"), implicit);
@@ -233,10 +238,23 @@ fn every_changed_path_has_a_coverage_statement() {
     let other = scenario().other_coverage.into_iter().map(|e| e.path);
     let covered: BTreeSet<_> = files()
         .into_iter()
-        .map(|f| f.path)
+        .map(|f| f.path().clone())
         .chain(other)
         .filter_map(|path| path.portable().cloned())
         .collect();
 
     assert!(changed_paths().is_subset(&covered));
+}
+
+#[test]
+fn a_later_inherent_block_keeps_its_own_bounds() {
+    let inherent = named("SnowGauge", SymbolKind::Implementation).remove(0);
+    let DeclarationDetail::Implementation { blocks, .. } = inherent.detail() else {
+        panic!("not an implementation");
+    };
+    let bounds: Vec<_> = blocks.iter().map(|b| b.type_parameters.clone()).collect();
+    assert_eq!(bounds, [vec![], vec!["SnowGauge: Display".to_owned()]]);
+    for block in blocks.iter() {
+        assert!(lines_of(&block.range).starts_with("impl SnowGauge"));
+    }
 }

@@ -2,7 +2,7 @@
 
 Issue: [#2](https://github.com/mrspacerobot/domain-lens/issues/2). Updated: 2026-12-28. Criteria below are as `gh issue view 2` read on that date, including the added criterion on systems, flags and the A2UI data model.
 
-Starting revision: `7e6b7b1` on `issue-2-contracts`, clean tree. Tested revision: `b4808c4` plus this document and `docs/contracts/README.md`, which were uncommitted while the checks ran and contain no code.
+Starting revision: `7e6b7b1` on `issue-2-contracts`, clean tree. A later merge (`ab325fd`) brought in the Linux bootstrap and review rules, and the review fixes followed it. Tested revision: `f4dea64`, clean tree. This document was updated after those runs and contains no code.
 
 ## Acceptance evidence
 
@@ -24,13 +24,30 @@ Linux (CachyOS, kernel 7.4.0-6), stable `rustc` and `cargo` 1.100.1.
 |---|---|
 | `cargo fmt --check` | Passed |
 | `cargo check --locked` | Passed |
-| `cargo test --locked` | Passed: 70 tests (10 unit, 3 CLI, 9 source, 12 review, 9 facts, 9 flow, 4 revision, 5 legacy, 9 fixtures) |
+| `cargo test --locked` | Passed: 84 tests (10 unit, 3 CLI, 9 source, 16 review, 16 facts, 11 flow, 4 revision, 5 legacy, 10 fixtures) |
 | `cargo clippy --locked --all-targets -- -D warnings` | Passed |
 | `cargo run --locked -- --help` | Passed; help text unchanged |
 | `rustc --edition 2024 --crate-type lib --emit=metadata -o <outside repo> fixtures/contracts/rust/lib.rs` | Passed |
 | `git diff --check` | Passed |
 
-Each commit was also exported and tested on its own. All pass tests. Clippy fails on the first two, `0fbbb81` and `14d5735` (test-code lints), fixed by `abbee75`; every later commit passes it.
+Each commit was also exported and tested on its own. All pass tests. Clippy fails on three intermediate commits: `0fbbb81` and `14d5735` (test-code lints, fixed by `abbee75`), and `9cbd8b5` (a helper it adds is first used by the next commit, `fa8bc0e`).
+
+## Review fixes
+
+A code review of the first version led to these changes, each with a test:
+
+1. `null` reads as absent for `external`, `systems` and `evidence`.
+2. Coverage reasons, unknown-type reasons and `resolved_by` must be non-blank.
+3. A declaration's symbol path must be its range's path.
+4. The signature rule is checked for every `SymbolId`, including referenced ones, and a signature must be in parentheses.
+5. Blank type text is rejected in flows and facts; a flow writes `unknown`.
+6. An unrepresentable path's reason must match its bytes; `InventoryPath::from_bytes` picks the case.
+7. A conflict needs at least one side.
+8. `unreadable` is a new state for `base`, `head`, `index` and `worktree`.
+9. File facts must agree with the file's path, language and coverage; `failed` carries no facts.
+10. An implementation lists every `impl` block with its own range and type parameters.
+
+No version number changed: nothing has been released.
 
 ## Manual fixture review
 
@@ -50,6 +67,7 @@ The Java fixtures were **hand-checked only**: no Java toolchain is installed, so
 - The accepted envelope records `snapshot_id` and `head` only. Index state, fingerprints and tool options belong to DL-15's manifest.
 - Newline, BOM and final-newline conventions are documented but have no fields; DL-07 adds the metadata.
 - Graph coverage is derived from the inventory and node sources rather than stored.
+- A trait implementation symbol is named `<Type as Trait>`, so Rust signatures stay null.
 - `SourceCodeRange` now rejects unknown fields, derives `Debug`, `PartialEq` and `Eq`, and has `repo_path()`. One existing test line changed to `expect_err` because of the new `Debug`.
 - `serde_json` is now a normal dependency. `Cargo.lock` needed no change.
 

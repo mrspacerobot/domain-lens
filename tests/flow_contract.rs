@@ -192,3 +192,31 @@ fn values_that_contradict_themselves_are_rejected() {
         }),
     ]);
 }
+
+#[test]
+fn null_means_absent_for_optional_and_defaulted_fields() {
+    let document = flow_with(|value| {
+        value["flows"][0]["systems"] = Value::Null;
+        value["flows"][0]["nodes"][3]["external"] = Value::Null;
+        value["flows"][0]["nodes"][3]["source"] = Value::Null;
+        value["flows"][0]["edges"][0]["evidence"] = Value::Null;
+    })
+    .expect("null is read as absent");
+
+    let flow = &document.flows[0];
+    assert!(flow.systems.is_empty());
+    assert_eq!(flow.nodes[3].location, NodeLocation::Unavailable);
+    assert!(flow.edges[0].support.evidence().is_empty());
+}
+
+#[test]
+fn a_missing_type_is_written_unknown_not_blank() {
+    assert_rejected(&[
+        ("blank input type", |v| {
+            v["flows"][0]["edges"][0]["inputs"][0]["type"] = json!("")
+        }),
+        ("blank output type", |v| {
+            v["flows"][0]["edges"][0]["output"]["type"] = json!("  ")
+        }),
+    ]);
+}

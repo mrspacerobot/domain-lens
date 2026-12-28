@@ -11,5 +11,5 @@ pub mod revision;
 mod text;
 mod version;
 
-pub use text::InvalidText;
+pub use text::{InvalidText, NonBlankText};
 pub use version::{DecodeError, SchemaVersion, VersionedDocument, decode};

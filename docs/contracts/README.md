@@ -22,7 +22,7 @@ Nothing here is produced by a running tool yet: no Git discovery, analyzer, impo
 
 **Unknown fields** are rejected in every family. For the agent-written flow this also blocks a `facts` key, which the spec reserves for the tool, and any attempt to supply identity, revision or freshness. Unknown enum values and duplicate keys are rejected too.
 
-**Optional fields** may be absent or `null`. Every other field is required, except where a table says it defaults to empty.
+**Optional fields** and the lists that default to empty may be absent or `null`, which mean the same. Every other field is required.
 
 **Tagged states** name their case in `kind`, `state` or `status`. Nothing is guessed from which fields happen to be present, except a flow node's location (below), whose shape the spec's example fixes.
 
@@ -53,10 +53,11 @@ Nothing here is produced by a running tool yet: no Git discovery, analyzer, impo
 
 One `FileState` keeps four representations: `base`, `head`, `index`, `worktree`. Unsaved editor text is not one of them.
 
-- `base`, `head`, `worktree`: `{"state":"absent"}` or `{"state":"present","file":…}`.
-- `index`: the same two, or `{"state":"conflicted","ancestor","ours","theirs"}`, each of which is absent or present.
+- `base`, `head`, `worktree`: `{"state":"absent"}`, `{"state":"present","file":…}` or `{"state":"unreadable","path":…,"reason":…}`.
+- `index`: the same three, or `{"state":"conflicted","ancestor","ours","theirs"}`, each of which is one of the three above. At least one side of a conflict exists.
 - A `file` is `{ "path", "content_id", "mode", "content" }`. `mode` is `regular`, `executable`, `symlink` or `submodule`; `content` is `text`, `binary` or `unsupported_encoding`. Equal `content_id` means equal bytes, so a producer must use one ID scheme for all four.
-- At least one representation is present.
+- An unreadable file exists but its content could not be read. It has no `content_id`, mode or content kind, and a non-blank reason. Nothing can be concluded about whether it changed.
+- The file exists in at least one representation.
 
 | Situation | How it reads |
 |---|---|
@@ -65,9 +66,10 @@ One `FileState` keeps four representations: `base`, `head`, `index`, `worktree`.
 | Deletion | Present in `base`, absent in `worktree`. |
 | Rename | The representations carry different `path` values. |
 | Conflict | `index` is `conflicted`. |
-| Untracked | `index` absent and `worktree` present. |
+| Cannot be read | That representation is `unreadable`. |
+| Untracked | `index` absent and `worktree` present or unreadable. |
 
-A path is `{"kind":"portable","path":…}` or `{"kind":"unrepresentable","display","raw_hex","reason"}` with reason `not_utf8` or `not_portable`. An unrepresentable path stays in the inventory but cannot be linked from a flow or flag. `display` is lossy and must never be used to open a file; `raw_hex` holds Git's bytes.
+A path is `{"kind":"portable","path":…}` or `{"kind":"unrepresentable","display","raw_hex","reason"}` with reason `not_utf8` or `not_portable`. The reason must agree with the bytes: `not_utf8` bytes are not valid UTF-8, and `not_portable` bytes are UTF-8 that is not a portable path. `InventoryPath::from_bytes` picks the case from Git's bytes. An unrepresentable path stays in the inventory but cannot be linked from a flow or flag. `display` is lossy and must never be used to open a file; `raw_hex` holds Git's bytes.
 
 ## Source facts
 
@@ -77,7 +79,9 @@ Each file has `path`, `coverage`, `language` (`rust`, `java` or `null`), `packag
 
 **Coverage** is `analyzed`, or `partial`, `unsupported`, `failed` or `skipped` with a required `reason`. It says what the analyzer did. Whether a flow shows the path (graph coverage) is a separate question: an unmapped changed path is one in the inventory that no node links to, and it is derived, not stored.
 
-**Declarations** are `symbol`, `range` and `detail`. A range starts at the declaration's first token, including attributes, annotations and modifiers, excludes doc comments, and ends at its last token.
+A file's facts must agree with the file. Every declaration, import, package and call-site range, and every caller, is in that file; declarations and callers are in its `language`; `package` needs `java`. Candidates and resolved targets may be elsewhere. `analyzed` and `partial` need a language. `unsupported`, `skipped` and `failed` carry no declarations, imports, package or call sites; a `failed` file got nothing usable, so an analyzer that recovered some facts reports `partial` instead. Every reason, and `resolved_by`, is non-blank.
+
+**Declarations** are `symbol`, `range` and `detail`. A range starts at the declaration's first token, including attributes, annotations and modifiers, excludes doc comments, and ends at its last token. `symbol.path` is the range's path.
 
 | `detail.kind` | Other fields |
 |---|---|
@@ -90,12 +94,13 @@ Each file has `path`, `coverage`, `language` (`rust`, `java` or `null`), `packag
 | `class` | `type_parameters`, `supertypes`, `fields` |
 | `trait` | `type_parameters`, `supertypes` |
 | `interface` | `type_parameters`, `supertypes`, `fields` (constants) |
-| `implementation` | `type_parameters`, `trait_name` |
+| `implementation` | `blocks` (`range`, `type_parameters`), `trait_name` |
 
+- `blocks` lists every `impl` block that shares the symbol, at least one, in source order and not overlapping, each with its own generic parameters and `where` predicates. The declaration's `range` is the first block's. A changed bound on any block is therefore visible.
 - `callable` is `type_parameters` (each generic parameter and `where` predicate as written), `parameters` (`name`, `declared_type`; a Rust receiver is not a parameter) and `return_type`.
 - `fields` entries are `name` and `declared_type`; tuple fields are named `"0"`, `"1"`, …. Java `static` fields are listed with the others.
 - `supertypes` is `extends` and `implements`, as written and unresolved. Java class: superclass and interfaces. Java record and enum: `implements`. Java interface and Rust trait: parents in `extends`.
-- A **type** is `{"status":"declared","text":…}` (written in source, including Java `void`), `{"status":"language_implicit","text":…}` (a return type the language fixes, such as Rust `()`) or `{"status":"unknown","reason":…}`. A type is never inferred from a name.
+- A **type** is `{"status":"declared","text":…}` (written in source, including Java `void`), `{"status":"language_implicit","text":…}` (a return type the language fixes, such as Rust `()`) or `{"status":"unknown","reason":…}`. `text` and `reason` are non-blank. A type is never inferred from a name.
 
 Not carried: modifiers and visibility, annotations and attributes, `throws` clauses, Rust associated types and constants, type aliases, `const`/`static` items, modules and Java annotation types. A record's implicit constructor and accessors are not declared, so they are not listed.
 
@@ -108,9 +113,9 @@ A symbol is `{ language, path, scope, kind, name, signature }`. It never contain
 - `scope` lists enclosing declarations, outermost first. The file's own module and Java package are not repeated: `path` covers them. Segments are type, trait or module names; a Rust inherent `impl` contributes the self type as written (`SnowGauge`), a trait `impl` contributes `<SnowGauge as Measure>`.
 - `kind` equals the declaration's `detail.kind`.
 - `name` is the declared name. An implementation is named after its `impl` segment: `SnowGauge` or `<SnowGauge as Measure>`.
-- `signature` is **always present** for Java methods and constructors: the declared parameter types as written, in order, comma-separated in parentheses, without names, `final` or annotations, with no space beside `<>,[]` and single spaces elsewhere, for example `(Map<String,Integer>,String...)` or `()`. It is **always `null`** for everything else, including all Rust symbols. It never depends on which siblings exist.
+- `signature` is **always present** for Java methods and constructors: the declared parameter types as written, in order, comma-separated in parentheses, without names, `final` or annotations, with no space beside `<>,[]` and single spaces elsewhere, for example `(Map<String,Integer>,String...)` or `()`. It is **always `null`** for everything else, including all Rust symbols. It never depends on which siblings exist. Decoding checks this for every symbol, including callers, candidates and resolved targets.
 
-The same unchanged declaration keeps the same symbol. Renames and moves do not. Several inherent `impl` blocks for one type in one file share one implementation symbol: list it once, at the first block. If any other two declarations collide (for example `cfg` alternatives), the analyzer marks the file `partial` and says so.
+The same unchanged declaration keeps the same symbol. Renames and moves do not. Several inherent `impl` blocks for one type in one file share one implementation symbol: list it once, with every block in `blocks`. If any other two declarations collide (for example `cfg` alternatives), the analyzer marks the file `partial` and says so.
 
 **Matching for DL-34** (to be implemented there): match on the full symbol first. Then pair leftovers that are equal apart from `signature` when exactly one remains on each side, and report that as a changed parameter list. Otherwise report removed plus added.
 
@@ -138,7 +143,7 @@ IDs are non-blank strings. Node IDs are unique within their flow, and edge endpo
 | `"external": true`, no `source` | External component. |
 | neither | Unavailable. Not a claim that it is external. |
 
-**Edges.** Direction is `from` to `to`. `inputs` is a list of `{name, type}`; absent means unknown, `[]` means none. `output` is `{type}`; absent means unknown. A type is the declared text, or the string `unknown`. `confidence` is `evidenced`, `inferred` or `unknown`; `evidenced` requires at least one evidence range. It remains the agent's source-backed claim, not proof of runtime behaviour. `data` is version 1 free text and is never read as a type.
+**Edges.** Direction is `from` to `to`. `inputs` is a list of `{name, type}`; absent means unknown, `[]` means none. `output` is `{type}`; absent means unknown. A type is the declared text, or the string `unknown`; blank text is rejected. `confidence` is `evidenced`, `inferred` or `unknown`; `evidenced` requires at least one evidence range. It remains the agent's source-backed claim, not proof of runtime behaviour. `data` is version 1 free text and is never read as a type.
 
 **Flags.** `level` is `look_first` or `check`; `kind` is `risk`, `question`, `duplication` or `pattern`; `origin` is `implementing_agent` or `code_review_agent`. A flag needs `node`, `path` or both. `flow` qualifies `node` and is not allowed without it; it is needed when the node ID occurs in more than one flow. `reason` is non-blank.
 
@@ -165,7 +170,7 @@ Freshness (`missing`, `current`, `stale`, `incomplete`, `unknown`) is `model::re
 
 ## What decoding checks, and what DL-22 must check
 
-Decoding checks what one value knows about itself: version, required fields, known enum values, non-blank IDs and reasons, commit ID shape, ranges, portable paths, a file state present somewhere, evidence for `evidenced`, a flag's target, a node's location, and a declaration's kind and signature presence.
+Decoding checks what one value knows about itself: version, required fields, known enum values, non-blank IDs and reasons, commit ID shape, ranges, portable paths, path bytes against their reason, a file that exists somewhere, a conflict with at least one side, non-blank types and reasons, evidence for `evidenced`, a flag's target, a node's location, a symbol's signature, a declaration's kind, path and first block, and one file's facts against its path, language and coverage.
 
 **Left to DL-22** and not implemented here:
 

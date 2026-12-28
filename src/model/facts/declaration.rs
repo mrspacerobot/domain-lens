@@ -1,6 +1,7 @@
 use std::fmt::{Display, Formatter};
 
-use super::{SymbolId, SymbolKind};
+use super::{ImplBlocks, SymbolId, SymbolKind};
+use crate::model::NonBlankText;
 use crate::source::SourceCodeRange;
 
 /// A declared type, or why there is none to report.
@@ -9,14 +10,14 @@ use crate::source::SourceCodeRange;
 pub enum TypeFact {
     /// Written in the source, including Java `void`.
     Declared {
-        text: String,
+        text: NonBlankText,
     },
     /// Fixed by the language when nothing is written, such as Rust `()`.
     LanguageImplicit {
-        text: String,
+        text: NonBlankText,
     },
     Unknown {
-        reason: String,
+        reason: NonBlankText,
     },
 }
 
@@ -114,8 +115,9 @@ pub enum DeclarationDetail {
         /// Declared constants.
         fields: Vec<Field>,
     },
+    /// All `impl` blocks of one type in one file that share this identity.
     Implementation {
-        type_parameters: Vec<String>,
+        blocks: ImplBlocks,
         trait_name: Option<String>,
     },
 }
@@ -137,8 +139,8 @@ impl DeclarationDetail {
     }
 }
 
-/// One declaration. Its symbol kind matches its detail, and it has a symbol
-/// signature exactly when it is a Java method or constructor.
+/// One declaration. Its symbol matches its detail's kind and its range's path,
+/// and an implementation's range is that of its first block.
 #[derive(Clone, Debug, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
 #[serde(try_from = "DeclarationWire", into = "DeclarationWire")]
 pub struct Declaration {
@@ -150,17 +152,18 @@ pub struct Declaration {
 #[derive(Debug, PartialEq, Eq)]
 pub enum DeclarationError {
     KindMismatch,
-    SignatureRule,
+    PathMismatch,
+    NotTheFirstBlock,
 }
 
 impl Display for DeclarationError {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::KindMismatch => write!(f, "symbol kind does not match the declaration detail"),
-            Self::SignatureRule => write!(
-                f,
-                "a symbol signature is required for Java methods and constructors and for nothing else"
-            ),
+            Self::PathMismatch => write!(f, "symbol path differs from the declaration range"),
+            Self::NotTheFirstBlock => {
+                write!(f, "an implementation's range must be its first block's")
+            }
         }
     }
 }
@@ -173,12 +176,7 @@ impl Declaration {
         range: SourceCodeRange,
         detail: DeclarationDetail,
     ) -> Result<Self, DeclarationError> {
-        if symbol.kind != detail.kind() {
-            return Err(DeclarationError::KindMismatch);
-        }
-        if symbol.signature.is_some() != symbol.needs_signature() {
-            return Err(DeclarationError::SignatureRule);
-        }
+        check(&symbol, &range, &detail)?;
         Ok(Self {
             symbol,
             range,
@@ -196,6 +194,25 @@ impl Declaration {
 
     pub fn detail(&self) -> &DeclarationDetail {
         &self.detail
+    }
+}
+
+fn check(
+    symbol: &SymbolId,
+    range: &SourceCodeRange,
+    detail: &DeclarationDetail,
+) -> Result<(), DeclarationError> {
+    if symbol.kind() != detail.kind() {
+        return Err(DeclarationError::KindMismatch);
+    }
+    if *symbol.path() != range.repo_path() {
+        return Err(DeclarationError::PathMismatch);
+    }
+    match detail {
+        DeclarationDetail::Implementation { blocks, .. } if blocks.first().range != *range => {
+            Err(DeclarationError::NotTheFirstBlock)
+        }
+        _ => Ok(()),
     }
 }
 
