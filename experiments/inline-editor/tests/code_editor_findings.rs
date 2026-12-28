@@ -7,9 +7,11 @@
 use inline_editor::projection::{Projection, Row};
 use ratatui::buffer::Buffer;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use ratatui::crossterm::event::{MouseButton, MouseEvent, MouseEventKind};
 use ratatui::layout::Rect;
 use ratatui::widgets::Widget;
 use ratatui_code_editor::actions::{Delete, InsertNewline, InsertText, MoveDown, MoveRight};
+use ratatui_code_editor::actions::{MoveLeft, SelectAll};
 use ratatui_code_editor::actions::{Redo, Undo};
 use ratatui_code_editor::editor::Editor;
 
@@ -213,4 +215,53 @@ fn other_characters_than_newline_also_break_lines() {
         assert_eq!(editor.code_ref().len_lines(), 3, "{separator:?}");
         assert_eq!(Projection::new("", &source).rows.len(), 2);
     }
+}
+
+// The scenarios below are findings from the review of our own editor, run
+// here so that both sides are judged by the same cases.
+
+/// Review finding 1. Its `Paste` action returns early on an empty clipboard,
+/// but the insertion an adapter would use for bracketed paste does not.
+#[test]
+fn review_1_inserting_nothing_erases_the_selection() {
+    let mut editor = editor("abc");
+    editor.apply(SelectAll {});
+    insert(&mut editor, "");
+    assert_eq!(editor.get_content(), "");
+}
+
+/// Review finding 8. It handles a selection collapsed to nothing correctly.
+#[test]
+fn review_8_a_collapsed_selection_does_not_block_backspace() {
+    let mut editor = editor("abc");
+    editor.apply(MoveRight { shift: true });
+    editor.apply(MoveLeft { shift: true });
+    editor.set_cursor(1);
+    editor.apply(Delete {});
+    assert_eq!(editor.get_content(), "bc");
+}
+
+/// Review finding 12. Its mouse handler has the same fault ours had.
+#[test]
+fn review_12_a_drag_from_outside_selects_from_the_old_cursor() {
+    let mut editor = editor("abcdef\nghij\n");
+    // A press left of the text, as in a neighbouring pane.
+    mouse(&mut editor, MouseEventKind::Down(MouseButton::Left), (0, 1));
+    mouse(
+        &mut editor,
+        MouseEventKind::Drag(MouseButton::Left),
+        (11, 1),
+    );
+    assert_eq!(editor.get_selection_text().as_deref(), Some("abcdef\ngh"));
+}
+
+fn mouse(editor: &mut Editor, kind: MouseEventKind, (column, row): (u16, u16)) {
+    let modifiers = KeyModifiers::NONE;
+    let event = MouseEvent {
+        kind,
+        column,
+        row,
+        modifiers,
+    };
+    editor.mouse(event, &AREA).expect("mouse");
 }

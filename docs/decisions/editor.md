@@ -83,6 +83,32 @@ needs, we estimate a net saving of 50 to 150 lines.
 | `ratatui-textarea` | Text becomes a list of lines, so we handle CRLF and the final newline around it. The cursor counts characters and can split a combining character. No way to group edits: replacing a selection is two undo steps, and a Vim insert session cannot be one. Setting the cursor takes 16-bit line and column numbers. |
 | `ratatui-code-editor` (`Code`) | Edits are exact and can be grouped, but it brings 16 Tree-sitter grammars and a system clipboard library to replace about 60 lines of history. The underlying `ropey` crate would do the same without them. |
 
+## The review of our own editor
+
+An independent code review of the experiment found **12 defects in about 1,800
+lines, and most of them lose or change source**. That is as serious as the
+Edtui faults above, and it happened although the experiment's tests passed. For
+example, Ctrl+A then Ctrl+V with an empty clipboard erased the file, and Ctrl+D
+in Vim visual mode deleted the selection. Anyone confirming this decision
+should assume that more remain.
+
+It does not make a library the better choice, because of where the defects are:
+
+| Findings | Code | Would a library take it over? |
+|---|---|---|
+| 8: collapsed selection blocks Backspace | Edit model | **Yes**; `ratatui-code-editor` handles this case (tested) |
+| 1: empty paste erases the selection | Paste handling | No. Its paste action guards this; the insert an adapter would use for bracketed paste does not (tested) |
+| 3, 6, 10, 11: Vim commands | Vim | No; neither library has Vim |
+| 2, 4, 5: quit guard, pending command, paging in Vim | App and key routing | No |
+| 9: PageDown moves up | Paging | No; `ratatui-code-editor` has none |
+| 7: hangup spins and leaves the copy | Terminal handling | No |
+| 12: drag from another pane selects | Mouse routing | No; `ratatui-code-editor` has the same fault (tested) |
+
+So a library-backed edit model would have avoided one of the twelve. What the
+review does argue for is less hand-written behaviour, above all less Vim: each
+command DL-06 adds is another chance to alter source. It also argues for
+independent review of DL-04 to DL-06, not only tests by the author.
+
 ## Feature matrix
 
 Observed on Linux with headless tests; "ours" also in a pseudo-terminal.
@@ -164,8 +190,7 @@ The three versions were current on 2026-12-28. Their published source was read.
 
 - **We maintain an editor.** About 1,800 lines of source in the experiment,
   including the demo shell, and about 1,000 of tests. Bugs in it can damage
-  source. Several were found while writing it (undo grouping, paging through
-  deleted rows, Vim yank and paste); expect more.
+  source, as the review above shows.
 - **Vim is thin.** Supported: `h j k l w b 0 $ G gg i a I A o O x dd yy p P v
   y d u Ctrl+R`, arrows, PageUp/PageDown. Not supported: counts, `c`, `e`, `D`,
   `J`, `r`, text objects, find, search, dot-repeat, registers, `V`, Ctrl+D/U/F/B.
