@@ -27,8 +27,9 @@ const GLOBAL_OPTIONS: [&str; 8] = [
 ];
 
 /// Inherited variables that would redirect Git away from the given directory,
-/// change what a comparison reports, or add trace output.
-const REMOVED_VARIABLES: [&str; 29] = [
+/// change what a comparison reports, or add trace output. Test fixtures remove
+/// the same ones.
+pub const REMOVED_VARIABLES: [&str; 29] = [
     // `git rev-parse --local-env-vars`
     "GIT_ALTERNATE_OBJECT_DIRECTORIES",
     "GIT_CONFIG",

@@ -4,11 +4,11 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
-use support::{ISOLATION, TempDir, commit, git, init};
+use support::{TempDir, commit, git, init, isolate};
 
 fn run(arguments: &[&str]) -> Output {
-    Command::new(env!("CARGO_BIN_EXE_domain-lens"))
-        .args(arguments)
+    let mut command = Command::new(env!("CARGO_BIN_EXE_domain-lens"));
+    isolate(command.args(arguments))
         .output()
         .expect("the CLI should start")
 }
@@ -66,10 +66,7 @@ impl Fixture {
 
     fn command(&self, dir: &Path, arguments: &[&str]) -> Command {
         let mut command = Command::new(env!("CARGO_BIN_EXE_domain-lens"));
-        command
-            .current_dir(dir)
-            .args(arguments)
-            .envs(ISOLATION)
+        isolate(command.current_dir(dir).args(arguments))
             .env("HOME", self.temp.path().join("home"))
             .env("XDG_STATE_HOME", self.temp.path().join("state"));
         command

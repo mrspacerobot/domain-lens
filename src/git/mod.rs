@@ -3,7 +3,7 @@
 mod command;
 mod context;
 
-pub use command::{DiffCommand, Git, GitError, GitOutput};
+pub use command::{DiffCommand, Git, GitError, GitOutput, REMOVED_VARIABLES};
 pub use context::{
     ContextError, TargetProblem, Workspace, commit_exists, discover, is_ancestor, merge_base,
     resolve_target,

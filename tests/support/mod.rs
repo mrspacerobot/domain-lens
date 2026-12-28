@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::atomic::{AtomicU32, Ordering};
 
-use domain_lens::git::Git;
+use domain_lens::git::{Git, REMOVED_VARIABLES};
 
 /// Keeps every `git` started by a test away from global and system settings.
 pub const ISOLATION: [(&str, &str); 7] = [
@@ -21,6 +21,15 @@ pub const ISOLATION: [(&str, &str); 7] = [
     ("GIT_COMMITTER_EMAIL", "fixture@example.invalid"),
     ("XDG_CONFIG_HOME", "/nonexistent"),
 ];
+
+/// Keeps inherited repository variables, as set for a Git hook, and global and
+/// system settings away from a command that starts `git`.
+pub fn isolate(command: &mut Command) -> &mut Command {
+    for name in REMOVED_VARIABLES {
+        command.env_remove(name);
+    }
+    command.envs(ISOLATION)
+}
 
 /// A directory under the system temp directory, removed on drop.
 pub struct TempDir(PathBuf);
@@ -60,8 +69,8 @@ pub fn runner(dir: &Path) -> Git {
 /// Runs a fixture command, which may write, and returns its trimmed output.
 pub fn git<S: AsRef<OsStr>>(dir: &Path, arguments: &[S]) -> String {
     let mut command = Command::new("git");
-    command.current_dir(dir).args(arguments).envs(ISOLATION);
-    let output = command.output().expect("git starts");
+    command.current_dir(dir).args(arguments);
+    let output = isolate(&mut command).output().expect("git starts");
     assert!(
         output.status.success(),
         "fixture git failed: {}",
