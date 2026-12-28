@@ -448,3 +448,52 @@ fn a_submodule_removed_from_the_index_is_not_claimed_to_match() {
     let reasons = entry.unreadable_reasons();
     assert!(reasons[0].contains("not checked"), "{reasons:?}");
 }
+
+#[test]
+fn a_file_renamed_onto_an_earlier_new_name_keeps_its_own_content() {
+    let repo = Repo::new(&[("a", "a1\na2\na3\n"), ("x", "x1\nx2\nx3\n")]);
+    let base = repo.head();
+    repo.git(&["mv", "a", "b"]);
+    repo.commit(&[]);
+    repo.git(&["mv", "b", "c"]);
+    repo.git(&["mv", "x", "b"]);
+
+    let inventory = repo.list_with(&support::runner(&repo.dir), &base);
+
+    let held: Vec<_> = inventory
+        .entries
+        .iter()
+        .map(|entry| {
+            let from = entry
+                .rename()
+                .map(|(from, _)| from.portable().unwrap().as_str());
+            (from, path(entry))
+        })
+        .collect();
+    assert_eq!(held, [(Some("x"), "b"), (Some("a"), "c")]);
+}
+
+/// Git compares the working tree with the base on its own, and takes the first
+/// of two like files for the new name the other was moved to.
+#[test]
+fn an_unchanged_new_name_stays_with_the_file_that_was_moved_there() {
+    let text = "one\ntwo\nthree\n";
+    let repo = Repo::new(&[("a", text), ("b", text)]);
+    repo.git(&["mv", "b", "c"]);
+    fs::remove_file(repo.dir.join("a")).unwrap();
+
+    let inventory = repo.list();
+
+    let renamed: Vec<_> = inventory
+        .entries
+        .iter()
+        .filter_map(|entry| entry.rename())
+        .map(|(from, to)| {
+            (
+                from.portable().unwrap().as_str(),
+                to.portable().unwrap().as_str(),
+            )
+        })
+        .collect();
+    assert_eq!(renamed, [("b", "c")]);
+}

@@ -77,6 +77,7 @@ pub(super) fn merge(listing: &mut Listing, worktree: BTreeMap<Vec<u8>, Reading>)
         index: only(&mut listing.index, &candidates),
         worktree,
     };
+    drop_claims_on_unchanged_names(&mut renames, &unplaced);
     let mut drafts = renamed_drafts(&mut unplaced, &renames);
     drafts.extend(remaining_drafts(unplaced, &candidates));
     drafts.retain(Draft::is_change);
@@ -89,6 +90,35 @@ fn drop_reused_paths(renames: &mut RenameSets, worktree: &BTreeMap<Vec<u8>, Read
     for set in [&mut renames.head, &mut renames.index, &mut renames.worktree] {
         set.retain(|old, _| !worktree.contains_key(old));
     }
+}
+
+/// Git pairs each representation with the base on its own, so a later one can
+/// give a name to another file than an earlier one did. While the content under
+/// that name is unchanged, it is still the same file.
+fn drop_claims_on_unchanged_names(renames: &mut RenameSets, unplaced: &Unplaced) {
+    let head = |path: &[u8]| unplaced.head.get(path).and_then(Reading::stored);
+    let index = |path: &[u8]| match unplaced.index.get(path) {
+        Some(IndexReading::Staged(reading)) => reading.stored(),
+        _ => None,
+    };
+    let worktree = |path: &[u8]| unplaced.worktree.get(path).and_then(Reading::stored);
+
+    renames.index.retain(|old, new| {
+        let another = named_by(&renames.head, new).is_some_and(|owner| owner != old);
+        !(another && index(new) == head(new))
+    });
+    renames.worktree.retain(|old, new| {
+        let owner = named_by(&renames.index, new).or_else(|| named_by(&renames.head, new));
+        let another = owner.is_some_and(|owner| owner != old);
+        let before = index(new).or_else(|| head(new));
+        !(another && worktree(new) == before)
+    });
+}
+
+/// The old path of the file renamed to `new`.
+fn named_by<'a>(renames: &'a Renames, new: &[u8]) -> Option<&'a Vec<u8>> {
+    let mut pairs = renames.iter();
+    pairs.find_map(|(old, name)| (name == new).then_some(old))
 }
 
 fn only<T>(all: &mut BTreeMap<Vec<u8>, T>, paths: &Paths) -> BTreeMap<Vec<u8>, T> {
@@ -132,8 +162,10 @@ fn path_in<T>(
     old: &[u8],
     previous: &[u8],
 ) -> Vec<u8> {
+    // Another file can have been moved onto the earlier name since.
+    let claimed = named_by(renames, previous).is_some_and(|owner| owner != old);
     // Git can pair the old path with a mere copy of an already renamed file.
-    let still_renamed = previous != old && present.contains_key(previous);
+    let still_renamed = previous != old && present.contains_key(previous) && !claimed;
     if still_renamed {
         return previous.to_vec();
     }
@@ -141,7 +173,7 @@ fn path_in<T>(
         return new.clone();
     }
     // Another file's new name is not this file.
-    let taken = renames.values().any(|new| new == previous);
+    let taken = named_by(renames, previous).is_some();
     let follow = !present.contains_key(old) && !taken;
     if follow { previous } else { old }.to_vec()
 }
