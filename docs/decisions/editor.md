@@ -1,0 +1,166 @@
+# Decision: the inline editor (DL-03)
+
+**Status: Proposed, waiting for the developer's confirmation.**
+
+Date: 2026-12-28. Issue: [#3](https://github.com/mrspacerobot/domain-lens/issues/3).
+Evidence: [validation](../validation/dl-03-editor.md) and `experiments/inline-editor/`.
+
+## Question
+
+Can one view show the editable current source with read-only deleted baseline
+lines in between, where deleted text can never enter the buffer, the selection,
+the clipboard, undo history or the saved file?
+
+Yes, shown with a small widget of our own. Edtui 0.11.11 cannot do it cleanly.
+
+## Recommendation: replace Edtui
+
+Keep Ratatui and Crossterm. Build the editor in this repository as three parts:
+an editing model over one exact `String`, a projection that decides which rows
+exist, and a renderer. The baseline is visible only to the projection and the
+renderer, so no editing command can reach deleted text.
+
+Three observations decide it. Each is a passing test in
+`experiments/inline-editor/tests/edtui_findings.rs`, or follows from the source.
+
+1. **No way to add rows.** `EditorView` draws the lines of `EditorState` and
+   nothing else; its only gutter options are no, absolute or relative numbers.
+   Deleted rows can be spliced around an off-screen render (we tried it, and it
+   does work), but the adapter then owns the gutter, scrolling, paging and
+   mouse mapping, redraws the whole file on every frame, and reads Edtui's page
+   size as the file length.
+2. **Edtui still owns the edits, and some alter source.** After undo, a new
+   edit and redo, the new edit is discarded. Bracketed paste lands after the
+   character at the cursor, moves to another line if it starts with a newline,
+   and stores `\r` as text. Loading drops CRLF. The redo stack is private and
+   the `Action` enum is closed, so redo cannot be cleared from outside; an adapter
+   could only refuse to call it.
+3. **Standard controls are missing.** The only modeless bindings are Emacs-like:
+   no Shift selection, no Ctrl+Z. An adapter would write them anyway.
+
+What Edtui would still have given us is its Vim mode, which is much larger than
+ours. That is the real price of this recommendation.
+
+## Feature matrix
+
+Observed on Linux with headless tests; "ours" also in a pseudo-terminal.
+"Source" means read in the crate's code but not exercised.
+
+| Need | Edtui 0.11.11 | Replacement prototype |
+|---|---|---|
+| Deleted rows between editable lines | No; only by splicing an off-screen render | Yes |
+| Separate old and new line numbers, `+`/`-` | No (source) | Yes |
+| Deleted text kept out of buffer, clipboard, undo, save | Yes when spliced outside it | Yes, by construction |
+| Insert at cursor, bracketed multi-line paste | Misplaced; `\r` kept | Yes; converted to the file's newline |
+| Redo after a new edit | Restores stale text | Discarded |
+| Undo depth | 100 steps | Unlimited |
+| CRLF | Dropped on load | Preserved |
+| Missing final newline | Preserved | Preserved and labelled |
+| Shift selection, Ctrl+C/X/V/Z | No | Yes |
+| Combining characters | Cursor can split them | Moved and deleted as one |
+| Vim | Broad: motions, operators, text objects, find, search, dot-repeat (source) | Small subset, listed below |
+| Line wrapping | Yes (source); its own docs warn about mouse use | No; scrolls sideways |
+| Syntax highlighting | Built in, syntect (source) | None yet |
+| Search | Yes (source) | None |
+| Mouse click, drag, wheel | Yes; wheel also moves the cursor (source) | Yes; wheel scrolls only |
+| System clipboard | On by default (`arboard` feature) | In-process only |
+
+## Versions and licences
+
+Built and tested with rustc and cargo 1.100.1. The experiment's `Cargo.lock`
+is the exact record.
+
+| Crate | Version | Licence | Use |
+|---|---|---|---|
+| ratatui (with ratatui-core 0.1.2, crossterm 0.29.0) | 0.30.2 | MIT | Terminal UI; needs Rust 1.88 |
+| similar | 3.3.0 | Apache-2.0 | Line comparison |
+| unicode-segmentation | 1.14.0 | MIT OR Apache-2.0 | Grapheme and word boundaries |
+| unicode-width | 0.2.3 | MIT OR Apache-2.0 | Cell widths |
+| signal-hook | 0.3.18 | Apache-2.0/MIT | Clean up on signals |
+| edtui (tests only) | 0.11.11 | MIT | Evidence; compatible with ratatui 0.30.2 |
+
+Edtui and Ratatui resolve to the same `ratatui-core`, so compatibility is not
+the problem. Every crate built for Linux in the experiment has a permissive
+licence.
+
+Adopting this raises the minimum Rust version from the root's 1.85 to **1.88**
+(Ratatui 0.30.2). DL-04 should make that change deliberately.
+
+**Not evaluated:** `ratatui-textarea` 0.9.5, `tui-textarea` 0.7.0 and
+`ratatui-code-editor` 0.0.6. Only their registry metadata was looked at, so
+nothing is claimed about whether they could meet this need.
+
+## Cost and weaknesses of the replacement
+
+- **We maintain an editor.** About 1,800 lines of source in the experiment,
+  including the demo shell, and about 1,000 of tests. Bugs in it can damage
+  source. Several were found while writing it (undo grouping, paging through
+  deleted rows, Vim yank and paste); expect more.
+- **Vim is thin.** Supported: `h j k l w b 0 $ G gg i a I A o O x dd yy p P v
+  y d u Ctrl+R`, arrows, PageUp/PageDown. Not supported: counts, `c`, `e`, `D`,
+  `J`, `r`, text objects, find, search, dot-repeat, registers, `V`, Ctrl+D/U/F/B.
+  Each is new code. If broad Vim coverage matters most, this is the reason to
+  reject the recommendation.
+- **Performance is linear in file size on every key.** The whole file is
+  compared again each time. Measured in a release build at 140x40, per
+  keystroke: about 0.5 ms at 500 lines, 2 ms at 2,000, 8 ms at 10,000 and
+  50 ms at 50,000. Undo history is unbounded.
+- **Missing:** wrapping, syntax colours, search, indentation help (Tab inserts a
+  tab, also in Python), system clipboard, Ctrl+Shift+Z.
+- **Unicode:** widths come from `unicode-width`. Terminals disagree on some
+  emoji sequences, which would misalign the cursor. No bidirectional text.
+  Control and zero-width characters show as `�`.
+- **CRLF and LF look alike:** a line that differs only by its ending shows as
+  `-` and `+` with identical text.
+- **A typing run is one undo step** until the cursor moves or another key is
+  used, which is coarser than many editors.
+
+## Adapter responsibilities
+
+1. Hold one authoritative `String`. Never rebuild it from rows or split lines.
+2. Give editing commands no access to the baseline or to rows.
+3. Keep positions as byte offsets on grapheme boundaries, never screen rows.
+4. Rebuild the projection after every edit against the same baseline.
+5. Map clicks on deleted rows to a boundary; never to a deleted position.
+6. Clear redo on every new edit; treat a paste as one step.
+7. Convert pasted newlines to the file's newline.
+8. Draw control characters as marks, so file content cannot drive the terminal.
+9. Restore the terminal on return, error, panic and signal.
+
+## Conventions the projection fixes
+
+- A line is compared with its terminator, so a missing final newline or a
+  change between CRLF and LF is a change.
+- A deletion anchors before a current line: 0 at the start of the file, the
+  line count at the end. In a replacement, deleted rows come first.
+- A text that is empty or ends in a newline gets one unnumbered row for the
+  cursor, after any deletions at the end.
+- Clicking a deleted row, text or gutter, puts the cursor at the start of the
+  line it is anchored before, or the end of the text. The view does not move.
+- A selection is a range of the current source. Copying across deleted rows
+  copies only current text, and deleted rows are never highlighted.
+- Up and Down skip deleted rows. PageUp, PageDown, the wheel and Ctrl+Up/Down
+  can scroll through a deleted block of any length.
+
+## What later issues should build on
+
+- **DL-04:** start from `projection.rs`, `view.rs`, `cells.rs` and their tests.
+  Decide whether to keep `similar`, and whether to cache the projection instead
+  of rebuilding it for both input and drawing.
+- **DL-05:** start from `buffer.rs`, `history.rs`, `editor.rs` and
+  `keys/standard.rs`. Its step "wire through the adopted buffer API" now means
+  this API. Syntax highlighting needs a separate choice; it should produce
+  foreground spans and leave change and selection backgrounds to the renderer.
+- **DL-06:** extend `keys/vim.rs` over the same buffer and history. Agree the
+  required key list first, since none of it comes free.
+- **DL-07:** replace the newline rule here (first newline wins) with a real
+  policy for mixed endings, BOM and encodings.
+
+The experiment is disposable. Move the parts above into the application with
+their tests, reviewed as new code.
+
+## If the developer would rather keep Edtui
+
+It would mean: splice its off-screen render; write paste, standard controls,
+paging and the wheel outside it; avoid its redo (or fix it upstream and wait
+for a release); and convert CRLF around it. We do not recommend it.
