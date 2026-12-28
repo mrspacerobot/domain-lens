@@ -1,6 +1,6 @@
 use super::{Edge, Flag, Node};
 use crate::model::review::ContextId;
-use crate::model::text::{is_present, validated_text};
+use crate::model::text::{is_present, null_as_empty, validated_text};
 use crate::model::{SchemaVersion, VersionedDocument};
 
 validated_text!(
@@ -38,7 +38,7 @@ impl VersionedDocument for FlowDocument {
 pub struct Flow {
     pub id: FlowId,
     pub label: String,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "null_as_empty")]
     pub systems: Vec<System>,
     pub nodes: Vec<Node>,
     pub edges: Vec<Edge>,

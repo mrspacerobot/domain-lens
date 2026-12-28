@@ -1,6 +1,6 @@
-use super::{Declaration, Language, SymbolId};
-use crate::model::review::{InventoryPath, SnapshotRef};
-use crate::model::{SchemaVersion, VersionedDocument};
+use super::{FileFacts, SymbolId};
+use crate::model::review::SnapshotRef;
+use crate::model::{NonBlankText, SchemaVersion, VersionedDocument};
 use crate::source::SourceCodeRange;
 
 /// Facts for one side of one snapshot. Written by the analyzer only.
@@ -33,29 +33,15 @@ pub struct Analyzer {
     pub version: String,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
-#[serde(deny_unknown_fields)]
-pub struct FileFacts {
-    pub path: InventoryPath,
-    pub coverage: Coverage,
-    /// Absent for a language the analyzer does not support.
-    pub language: Option<Language>,
-    /// The Java package declaration. `None` for the unnamed package and for Rust.
-    pub package: Option<Package>,
-    pub declarations: Vec<Declaration>,
-    pub imports: Vec<Import>,
-    pub call_sites: Vec<CallSite>,
-}
-
 /// How far analysis of one path got. This is separate from whether a flow shows it.
 #[derive(Clone, Debug, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
 #[serde(tag = "status", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Coverage {
     Analyzed {},
-    Partial { reason: String },
-    Unsupported { reason: String },
-    Failed { reason: String },
-    Skipped { reason: String },
+    Partial { reason: NonBlankText },
+    Unsupported { reason: NonBlankText },
+    Failed { reason: NonBlankText },
+    Skipped { reason: NonBlankText },
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
@@ -92,5 +78,5 @@ pub struct CallSite {
 #[serde(deny_unknown_fields)]
 pub struct ResolvedCall {
     pub target: SymbolId,
-    pub resolved_by: String,
+    pub resolved_by: NonBlankText,
 }
