@@ -3,6 +3,7 @@
 
 use domain_lens::model::flow::{FlagKind, FlagLevel, FlagOrigin};
 use ratatui::backend::TestBackend;
+use ratatui::buffer::Cell;
 use ratatui::layout::{Constraint, Layout, Rect};
 use ratatui::style::{Modifier, Style};
 use ratatui::text::Line;
@@ -13,9 +14,13 @@ use crate::host::ReviewState;
 use crate::problem::Problem;
 use crate::resolve::{Block, FlagRow, Flags, View};
 use crate::safe_text::AgentText;
-use crate::wrap::wrap;
+use crate::wrap::{columns, wrap};
 
 const KEYS: &str = "up/down: scroll · next/previous: choose a flag · mark: looked at";
+/// The fewest columns inside the border at which a flag can be told from another:
+/// the widest field label (14), the agent mark (2), and one wide character (2).
+/// Narrower, the field lines are cut off before the agent's text.
+const MIN_BODY_WIDTH: usize = 18;
 const FLAGS_ABOVE: &str = "↑ The review flags are listed at the top.";
 
 /// The body's lines and where the selected flag sits among them.
@@ -91,8 +96,9 @@ pub fn scroll_by(state: &mut ReviewState, view: &View, size: (u16, u16), lines: 
     state.scroll = Some(moved.min(last_top(&content, height)));
 }
 
-/// Whether the developer can see which flag is selected: the lines that name it
-/// are all on screen, or the screen holds nothing but that flag.
+/// Whether the developer can see which flag is selected: the body is at least
+/// [`MIN_BODY_WIDTH`] wide, and either the lines that name the flag are all on
+/// screen or the screen holds nothing but that flag.
 pub fn selected_in_view(state: &ReviewState, view: &View, size: (u16, u16)) -> bool {
     let (content, height) = laid_out(state, view, size);
     let first = top(&content, state, height);
@@ -100,7 +106,7 @@ pub fn selected_in_view(state: &ReviewState, view: &View, size: (u16, u16)) -> b
     content.selected.is_some_and(|flag| {
         let named = first <= flag.start && flag.named <= past;
         let inside = flag.start <= first && past <= flag.end;
-        height > 0 && (named || inside)
+        content.width >= MIN_BODY_WIDTH && height > 0 && (named || inside)
     })
 }
 
@@ -118,11 +124,23 @@ pub fn to_text(view: &View, state: &ReviewState, width: u16, height: u16) -> Str
     let Ok(_) = terminal.draw(|frame| render(frame, view, state));
     let buffer = terminal.backend().buffer();
     let rows = buffer.content.chunks(usize::from(width.max(1)));
-    rows.map(|row| {
-        let line: String = row.iter().map(|cell| cell.symbol()).collect();
-        format!("{}\n", line.trim_end())
-    })
-    .collect()
+    rows.map(|row| format!("{}\n", row_text(row).trim_end()))
+        .collect()
+}
+
+/// A wide character fills its own cell and the next; the next is skipped, so
+/// the row is as wide as the screen.
+fn row_text(row: &[Cell]) -> String {
+    let mut text = String::new();
+    let mut covered = 0;
+    for cell in row {
+        if covered == 0 {
+            text.push_str(cell.symbol());
+            covered = columns(cell.symbol()).max(1);
+        }
+        covered -= 1;
+    }
+    text
 }
 
 /// Counts that stay on screen wherever the layout puts the list.

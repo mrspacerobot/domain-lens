@@ -7,6 +7,7 @@ use a2ui_prototype::host::{Input, ReviewState};
 use a2ui_prototype::render;
 use common::{SURFACE, prose, screen, surface, text, view, with_components};
 use serde_json::{Value, json};
+use unicode_width::UnicodeWidthStr;
 
 fn shown(message: &Value) -> String {
     prose(&screen(message))
@@ -237,4 +238,37 @@ fn long_ids_do_not_push_out_the_file_or_the_flow() {
         let screen = text(&view(&message.to_string()), 80, 200);
         assert!(screen.contains("src/kept.rs"), "{screen}");
     }
+}
+
+#[test]
+fn wide_characters_keep_every_row_at_the_screen_width() {
+    let mut message = surface();
+    let flag = &mut message["createSurface"]["dataModel"]["flags"][1];
+    flag["reason"] = json!("雪の単位を確認 ".repeat(20));
+    flag["path"] = json!("src/中中.rs");
+    flag["source"]["path"] = json!("src/中中.rs");
+    let screen = text(&view(&message.to_string()), 80, 40);
+    assert!(screen.contains("src/中中.rs:14-14"), "{screen}");
+    let bordered = screen
+        .lines()
+        .filter(|row| row.starts_with(['┌', '│', '└']));
+    for row in bordered {
+        assert_eq!(UnicodeWidthStr::width(row), 80, "{row:?}\n{screen}");
+    }
+}
+
+/// Selects the first flag on a tall screen `width` columns wide and marks it.
+fn marks_at(width: u16) -> bool {
+    let view = view(SURFACE);
+    let mut state = ReviewState::default();
+    state.input(Input::Next, &view, (width, 200));
+    state.input(Input::Mark, &view, (width, 200)).is_some()
+}
+
+#[test]
+fn mark_needs_columns_to_show_which_flag_it_is() {
+    for width in [0, 2, 3, 19] {
+        assert!(!marks_at(width), "{width} columns");
+    }
+    assert!(marks_at(20));
 }
