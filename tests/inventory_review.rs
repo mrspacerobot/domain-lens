@@ -431,3 +431,20 @@ fn a_repository_without_a_commit_has_no_made_up_id() {
         "{reasons:?}"
     );
 }
+
+/// Removes a submodule from the index and leaves its edited files.
+#[test]
+fn a_submodule_removed_from_the_index_is_not_claimed_to_match() {
+    let repo = Repo::new(&[("a.txt", "a\n")]);
+    let dir = nested(&repo, "lib");
+    repo.commit(&[]);
+    fs::write(dir.join("inner.txt"), "edited\n").unwrap();
+    repo.git(&["rm", "--cached", "--quiet", "lib"]);
+
+    let inventory = repo.list();
+
+    let entry = only(&inventory);
+    assert_eq!(entry.net(), NetChange::Unknown);
+    let reasons = entry.unreadable_reasons();
+    assert!(reasons[0].contains("not checked"), "{reasons:?}");
+}

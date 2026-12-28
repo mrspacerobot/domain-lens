@@ -18,6 +18,9 @@ use crate::model::review::{ContentKind, FileMode};
 /// does in its comparisons.
 const DIRTY_SUFFIX: &str = "-dirty";
 
+const UNCHECKED_SUBMODULE: &str = "local changes were not checked: the index no longer \
+                                   has this submodule; add it again to compare it";
+
 /// A file or symlink that Git still has to identify.
 struct Unrecorded {
     path: Vec<u8>,
@@ -184,21 +187,33 @@ impl Scan<'_> {
         stored.find(|stored| stored.mode == FileMode::Submodule)
     }
 
+    /// Whether the base or `HEAD` has a submodule here.
+    fn committed_submodule(&self, path: &[u8]) -> bool {
+        let committed = [self.listing.base.get(path), self.listing.head.get(path)];
+        let mut stored = committed.into_iter().flatten().filter_map(Reading::stored);
+        stored.any(|stored| stored.mode == FileMode::Submodule)
+    }
+
     /// A submodule or a repository nested in the worktree is recorded by the
     /// commit it has checked out.
     ///
     /// Only a registered submodule is asked about local changes. `git status`
     /// runs the filter programs a repository's configuration names, so it must
     /// not run in one that merely happens to be in the worktree, such as an
-    /// unpacked archive.
+    /// unpacked archive. A submodule the index no longer registers can then
+    /// not be compared, since its files may differ from any commit.
     fn repository(&self, path: &[u8]) -> Result<Reading, InventoryError> {
+        let registered = self.submodule_entry(path).is_some();
+        if !registered && self.committed_submodule(path) {
+            return Ok(unreadable(UNCHECKED_SUBMODULE));
+        }
         // Git finds the repository itself, so that it checks who owns it.
         let git = self.git.at(absolute(self.git.dir(), path));
         let mut oid = match checked_out(&git)? {
             Ok(oid) => oid,
             Err(reason) => return Ok(unreadable(reason)),
         };
-        if self.submodule_entry(path).is_some() {
+        if registered {
             match has_local_changes(&git)? {
                 Ok(true) => oid.push_str(DIRTY_SUFFIX),
                 Ok(false) => {}
