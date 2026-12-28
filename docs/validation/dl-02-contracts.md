@@ -47,6 +47,8 @@ A code review of the first version led to these changes, each with a test:
 9. File facts must agree with the file's path, language and coverage; `failed` carries no facts.
 10. An implementation lists every `impl` block with its own range and type parameters.
 
+Codex's review of the pull request found one more: `impl` blocks that share a source line were rejected although Rust allows them. They are accepted now (`implementation_blocks_can_share_a_line_but_not_overlap`). The checks were run again after that change: 85 tests pass.
+
 No version number changed: nothing has been released.
 
 ## Manual fixture review

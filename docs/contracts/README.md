@@ -96,7 +96,7 @@ A file's facts must agree with the file. Every declaration, import, package and 
 | `interface` | `type_parameters`, `supertypes`, `fields` (constants) |
 | `implementation` | `blocks` (`range`, `type_parameters`), `trait_name` |
 
-- `blocks` lists every `impl` block that shares the symbol, at least one, in source order and not overlapping, each with its own generic parameters and `where` predicates. The declaration's `range` is the first block's. A changed bound on any block is therefore visible.
+- `blocks` lists every `impl` block that shares the symbol, at least one, in source order, each with its own generic parameters and `where` predicates. A block may start on the line where the previous one ends, but not earlier. The declaration's `range` is the first block's. A changed bound on any block is therefore visible.
 - `callable` is `type_parameters` (each generic parameter and `where` predicate as written), `parameters` (`name`, `declared_type`; a Rust receiver is not a parameter) and `return_type`.
 - `fields` entries are `name` and `declared_type`; tuple fields are named `"0"`, `"1"`, …. Java `static` fields are listed with the others.
 - `supertypes` is `extends` and `implements`, as written and unresolved. Java class: superclass and interfaces. Java record and enum: `implements`. Java interface and Rust trait: parents in `extends`.

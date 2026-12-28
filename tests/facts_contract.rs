@@ -1,5 +1,6 @@
 use domain_lens::model::facts::{
-    CallSite, Coverage, Declaration, FactDocument, ResolvedCall, SymbolId, SymbolParts, TypeFact,
+    CallSite, Coverage, Declaration, FactDocument, ImplBlocks, ResolvedCall, SymbolId, SymbolParts,
+    TypeFact,
 };
 use domain_lens::model::{DecodeError, decode};
 use serde_json::{Value, json};
@@ -266,4 +267,25 @@ fn implementation_blocks_are_ordered_and_start_the_range() {
     assert!(implementation(json!([])).is_err());
     assert!(implementation(json!([block(3), block(1)])).is_err());
     assert!(implementation(json!([block(2), block(3)])).is_err());
+}
+
+#[test]
+fn implementation_blocks_can_share_a_line_but_not_overlap() {
+    let blocks = |ranges: &[(u32, u32)]| {
+        let blocks: Vec<Value> = ranges
+            .iter()
+            .map(|(start, end)| {
+                json!({"range": {"path": "a.rs", "line_start": start, "line_end": end},
+                "type_parameters": []})
+            })
+            .collect();
+        serde_json::from_value::<ImplBlocks>(json!(blocks))
+    };
+
+    // `impl A { fn a() {} } impl A { fn b() {} }`
+    assert!(blocks(&[(1, 1), (1, 1)]).is_ok());
+    // The second block starts on the line that closes the first.
+    assert!(blocks(&[(1, 3), (3, 5)]).is_ok());
+    assert!(blocks(&[(1, 3), (2, 5)]).is_err());
+    assert!(blocks(&[(1, 5), (1, 1)]).is_err());
 }
