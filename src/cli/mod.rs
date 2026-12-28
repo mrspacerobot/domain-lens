@@ -2,6 +2,7 @@
 
 mod args;
 mod changes;
+mod output;
 mod report;
 mod state_dir;
 
@@ -37,19 +38,26 @@ The terminal viewer, editor and analyzer are not implemented yet.";
 
 pub fn run(arguments: impl Iterator<Item = OsString>) -> ExitCode {
     match args::parse(arguments) {
-        Ok(Command::Help) => println!("{HELP}"),
-        Ok(Command::Version) => println!("domain-lens {}", env!("CARGO_PKG_VERSION")),
-        Ok(Command::Open(arguments)) => return open(&arguments),
+        Ok(Command::Help) => finish(output::write(&format!("{HELP}\n"))),
+        Ok(Command::Version) => finish(output::write(&format!(
+            "domain-lens {}\n",
+            env!("CARGO_PKG_VERSION")
+        ))),
+        Ok(Command::Open(arguments)) => finish(open(&arguments)),
         Err(problem) => {
             let problem = report::printable_lines(&problem);
-            eprintln!("error: {problem}; use --help for usage");
-            return ExitCode::from(2);
+            output::write_error(&format!("{problem}; use --help for usage"));
+            ExitCode::from(2)
         }
     }
-    ExitCode::SUCCESS
 }
 
-fn open(arguments: &OpenArgs) -> ExitCode {
+/// An `Err` already says how to end.
+fn finish(result: Result<(), ExitCode>) -> ExitCode {
+    result.map_or_else(|status| status, |()| ExitCode::SUCCESS)
+}
+
+fn open(arguments: &OpenArgs) -> Result<(), ExitCode> {
     let state_dir = state_dir::locate(env::var_os("XDG_STATE_HOME"), env::var_os("HOME"));
     let request = OpenRequest {
         target: arguments.target.as_deref(),
@@ -57,27 +65,19 @@ fn open(arguments: &OpenArgs) -> ExitCode {
         state_dir: state_dir.as_deref(),
     };
     let git = Git::new(&arguments.path);
-    match open_review(&git, request) {
-        Ok(review) => {
-            print!("{}", report::render(&review));
-            list_changes(&git, &review)
-        }
-        Err(error) => fail(&error.to_string()),
-    }
+    let review = open_review(&git, request).map_err(|error| fail(&error.to_string()))?;
+    output::write(&report::render(&review))?;
+    list_changes(&git, &review)
 }
 
-fn list_changes(git: &Git, review: &OpenedReview) -> ExitCode {
+fn list_changes(git: &Git, review: &OpenedReview) -> Result<(), ExitCode> {
     let root = Path::new(review.context.worktree.root.as_str());
-    match inventory(git, root, &review.context.resolved_baseline, &review.head) {
-        Ok(changes) => {
-            print!("{}", changes::render(&changes));
-            ExitCode::SUCCESS
-        }
-        Err(error) => fail(&error.to_string()),
-    }
+    let changes = inventory(git, root, &review.context.resolved_baseline, &review.head)
+        .map_err(|error| fail(&error.to_string()))?;
+    output::write(&changes::render(&changes))
 }
 
 fn fail(message: &str) -> ExitCode {
-    eprintln!("error: {}", report::printable_lines(message));
+    output::write_error(&report::printable_lines(message));
     ExitCode::FAILURE
 }

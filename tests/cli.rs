@@ -2,7 +2,7 @@ mod support;
 
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Output};
+use std::process::{Command, Output, Stdio};
 
 use support::{TempDir, commit, git, init, isolate};
 
@@ -336,4 +336,42 @@ fn a_comparison_that_cannot_be_made_is_reported_as_unknown() {
     let expected = "  a.txt  [unreadable]\n      \
         Net change unknown: a version needed to compare could not be read.\n";
     assert!(output.contains(expected), "{output}");
+}
+
+/// The write end of a pipe whose reader is gone.
+fn closed_pipe() -> Stdio {
+    let mut reader = Command::new("true")
+        .stdin(Stdio::piped())
+        .spawn()
+        .expect("true starts");
+    let pipe = reader.stdin.take().expect("stdin is piped");
+    reader.wait().expect("true finishes");
+    Stdio::from(pipe)
+}
+
+#[test]
+fn a_closed_pipe_ends_the_command_quietly() {
+    let fixture = Fixture::new();
+    for arguments in [&["--target", "main"][..], &["--help"], &["--version"]] {
+        let mut command = fixture.command(&fixture.repo, arguments);
+        let output = command.stdout(closed_pipe()).output().unwrap();
+
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(output.status.success(), "{arguments:?}: {stderr}");
+        assert_eq!(stderr, "", "{arguments:?}");
+    }
+}
+
+#[test]
+fn output_that_cannot_be_written_is_reported() {
+    let fixture = Fixture::new();
+    for arguments in [&["--target", "main"][..], &["--help"]] {
+        let full = fs::File::options().write(true).open("/dev/full").unwrap();
+        let mut command = fixture.command(&fixture.repo, arguments);
+        let output = command.stdout(full).output().unwrap();
+
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert_eq!(output.status.code(), Some(1), "{stderr}");
+        assert!(stderr.starts_with("error: cannot write"), "{stderr}");
+    }
 }
