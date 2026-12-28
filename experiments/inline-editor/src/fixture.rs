@@ -1,0 +1,82 @@
+//! The disposable copy that the demo edits. Saving can only reach this copy:
+//! no path from the command line is ever written.
+
+use std::fs::{self, DirBuilder, OpenOptions};
+use std::io::{self, Write};
+use std::os::unix::fs::DirBuilderExt;
+use std::path::{Path, PathBuf};
+use std::time::{SystemTime, UNIX_EPOCH};
+
+#[derive(Debug)]
+pub struct Fixture {
+    directory: PathBuf,
+    file: PathBuf,
+    keep: bool,
+}
+
+impl Fixture {
+    /// Makes a new private directory under `parent` holding `contents`.
+    /// Refuses a parent inside a Git working tree, so a redirected TMPDIR
+    /// cannot put the copy among repository files.
+    pub fn create(parent: &Path, contents: &[u8]) -> io::Result<Self> {
+        let parent = parent.canonicalize()?;
+        if parent.ancestors().any(|dir| dir.join(".git").exists()) {
+            let message = format!("{} is inside a Git repository", parent.display());
+            return Err(io::Error::new(io::ErrorKind::PermissionDenied, message));
+        }
+        let directory = parent.join(unique_name()?);
+        DirBuilder::new().mode(0o700).create(&directory)?;
+        let file = directory.join("ski_flow.py");
+        let fixture = Self {
+            directory,
+            file,
+            keep: false,
+        };
+        fixture.save(contents)?;
+        Ok(fixture)
+    }
+
+    pub fn path(&self) -> &Path {
+        &self.file
+    }
+
+    /// Writes a new file and renames it over the copy. Renaming replaces a
+    /// symlink planted at that name instead of writing through it.
+    pub fn save(&self, contents: &[u8]) -> io::Result<()> {
+        let staged = self.directory.join("save.tmp");
+        let written = write_new(&staged, contents);
+        let saved = written.and_then(|()| fs::rename(&staged, &self.file));
+        if saved.is_err() {
+            let _ = fs::remove_file(&staged);
+        }
+        saved
+    }
+
+    /// Leaves the copy on disk for inspection.
+    pub fn keep(&mut self) {
+        self.keep = true;
+    }
+}
+
+impl Drop for Fixture {
+    // Removes only what this value created; `remove_dir` fails, harmlessly,
+    // if anything else appeared in the directory.
+    fn drop(&mut self) {
+        if !self.keep {
+            let _ = fs::remove_file(&self.file);
+            let _ = fs::remove_dir(&self.directory);
+        }
+    }
+}
+
+fn write_new(path: &Path, contents: &[u8]) -> io::Result<()> {
+    let mut file = OpenOptions::new().write(true).create_new(true).open(path)?;
+    file.write_all(contents)?;
+    file.sync_all()
+}
+
+fn unique_name() -> io::Result<String> {
+    let elapsed = SystemTime::now().duration_since(UNIX_EPOCH);
+    let nanos = elapsed.map_err(io::Error::other)?.as_nanos();
+    Ok(format!("inline-editor-{}-{nanos}", std::process::id()))
+}

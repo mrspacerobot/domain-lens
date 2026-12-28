@@ -1,0 +1,24 @@
+# Disposable experiment for DL-03 (#3). It is its own workspace so that it never
+# changes the root package's dependencies or lockfile.
+[workspace]
+
+[package]
+name = "inline-editor"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+publish = false
+
+[dependencies]
+domain-lens = { path = "../.." }
+ratatui = "0.30.2"
+signal-hook = "0.3.18"
+similar = "3.3.0"
+unicode-segmentation = "1.14.0"
+unicode-width = "0.2.3"
+
+[dev-dependencies]
+unicode-width = "0.2.3"
+# Only for tests/edtui_findings.rs. Default features are off so that no test can
+# reach the system clipboard (the `arboard` feature).
+edtui = { version = "0.11.11", default-features = false, features = ["mouse-support"] }

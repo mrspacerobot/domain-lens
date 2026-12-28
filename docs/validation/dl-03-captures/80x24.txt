@@ -1,0 +1,24 @@
+DOMAIN LENS  [STANDARD]  saved
+[ Browser ]            │11 11           self.service = service
+ ↓ SEND resort: str    │12 12
+ ↑ RETURN formatted    │13 13       def handle(self, resort: str) -> str:
+report: str            │14 14           report = self.service.report(resort)
+[ RequestHandler ]     │15 15           return f"{report.resort}: {report.snowfa
+ ↓ SEND resort: str    │16 16
+ ↑ RETURN WeatherReport│17 17   class SnowService:
+[ SnowService ]        │18 18       def __init__(self, gateway):
+ ↓ SEND resort: str    │19 19           self.gateway = gateway
+ ↑ RETURN snowfall_cm: │20 20
+int                    │21 21       def report(self, resort: str) -> WeatherRepo
+[ WeatherGateway ]     │22    -         snowfall = self.gateway.fetch(resort)
+ ↓ SEND resort: str    │23    -         return WeatherReport(resort, snowfall)
+ ↑ RETURN snowfall_cm: │24    -
+int                    │25    - class WeatherGateway:
+[ MockWeatherAPI ]     │26    -     def __init__(self, api):
+                       │27    -         self.api = api
+                       │28    -
+                       │29    -     def fetch(self, resort: str) -> int:
+                       │30    -         return self.api.snowfall(resort)
+                       │   22 +         name = resort.strip().title()
+                       │   23 +         snowfall = self.gateway.fetch(name)
+^S save ^Q quit F2 vim ^C ^X ^V ^Z undo ^Y redo

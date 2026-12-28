@@ -1,0 +1,154 @@
+//! Application state: routes events to the editor or the view, and saves.
+
+use std::path::Path;
+
+use ratatui::crossterm::event::{Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
+use ratatui::crossterm::event::{MouseButton, MouseEvent, MouseEventKind};
+
+use crate::editor::Editor;
+use crate::fixture::Fixture;
+use crate::projection::Projection;
+use crate::view::View;
+
+const WHEEL_ROWS: isize = 3;
+
+pub struct App {
+    pub editor: Editor,
+    pub view: View,
+    pub baseline: String,
+    pub fixture: Fixture,
+    /// The source as last written to the copy.
+    saved: String,
+    pub message: String,
+    pub quit: bool,
+    quit_warned: bool,
+    /// Scroll to the cursor at the next draw.
+    pub follow: bool,
+}
+
+impl App {
+    pub fn new(parent: &Path, baseline: &str, current: &str) -> std::io::Result<Self> {
+        Ok(Self {
+            editor: Editor::new(current),
+            view: View::default(),
+            baseline: baseline.to_owned(),
+            fixture: Fixture::create(parent, current.as_bytes())?,
+            saved: current.to_owned(),
+            message: String::new(),
+            quit: false,
+            quit_warned: false,
+            follow: true,
+        })
+    }
+
+    pub fn projection(&self) -> Projection {
+        Projection::new(&self.baseline, self.editor.buffer.text())
+    }
+
+    pub fn dirty(&self) -> bool {
+        self.editor.buffer.text() != self.saved
+    }
+
+    pub fn on_event(&mut self, event: Event) {
+        match event {
+            Event::Key(key) if key.kind != KeyEventKind::Release => self.on_key(key),
+            Event::Paste(text) => {
+                self.editor.paste_text(&text);
+                self.follow = true;
+            }
+            Event::Mouse(mouse) => self.on_mouse(mouse),
+            Event::Resize(..) => self.follow = true,
+            _ => {}
+        }
+    }
+
+    fn on_key(&mut self, key: KeyEvent) {
+        let warned = std::mem::take(&mut self.quit_warned);
+        let control = key.modifiers.contains(KeyModifiers::CONTROL);
+        self.message.clear();
+        match key.code {
+            KeyCode::Char('q') if control => self.request_quit(warned),
+            KeyCode::Char('s') if control => self.save(),
+            KeyCode::F(2) => self.editor.toggle_vim(),
+            KeyCode::Up if control => self.scroll(-1),
+            KeyCode::Down if control => self.scroll(1),
+            _ => self.editing_key(key),
+        }
+    }
+
+    fn editing_key(&mut self, key: KeyEvent) {
+        let extend = key.modifiers.contains(KeyModifiers::SHIFT) || self.editor.selecting();
+        match key.code {
+            KeyCode::PageUp => self.page(-1, extend),
+            KeyCode::PageDown => self.page(1, extend),
+            _ => {
+                self.editor.handle_key(key);
+                self.follow = true;
+            }
+        }
+    }
+
+    fn request_quit(&mut self, warned: bool) {
+        self.quit = !self.dirty() || warned;
+        if !self.quit {
+            self.quit_warned = true;
+            self.message = "Unsaved edits: Ctrl+S saves, Ctrl+Q again discards".into();
+        }
+    }
+
+    fn save(&mut self) {
+        let text = self.editor.buffer.text();
+        match self.fixture.save(text.as_bytes()) {
+            Ok(()) => {
+                self.saved = text.to_owned();
+                self.message = "Saved the disposable copy".into();
+            }
+            Err(error) => self.message = format!("Could not save: {error}"),
+        }
+    }
+
+    fn scroll(&mut self, rows: isize) {
+        let projection = self.projection();
+        self.view.scroll(rows, &projection);
+        self.follow = false;
+    }
+
+    /// Pages by display rows and puts the cursor on the first source row now
+    /// shown (the last one when the view is already at the bottom). A page of
+    /// only deleted rows leaves the cursor, so any block can be read through.
+    fn page(&mut self, direction: isize, extend: bool) {
+        let projection = self.projection();
+        let rows = self.view.height().saturating_sub(1).max(1) as isize;
+        let before = self.view.top;
+        self.view.scroll(direction * rows, &projection);
+        self.follow = false;
+        let at_bottom = direction > 0 && self.view.top == before;
+        if let Some(row) = self.view.source_row(&projection, at_bottom) {
+            let target = projection.boundary(self.editor.buffer.text(), row);
+            self.editor.buffer.move_to(target, extend);
+        }
+    }
+
+    fn on_mouse(&mut self, mouse: MouseEvent) {
+        match mouse.kind {
+            MouseEventKind::Down(MouseButton::Left) => self.click(mouse, false),
+            MouseEventKind::Drag(MouseButton::Left) => self.click(mouse, true),
+            MouseEventKind::ScrollUp => self.scroll(-WHEEL_ROWS),
+            MouseEventKind::ScrollDown => self.scroll(WHEEL_ROWS),
+            _ => {}
+        }
+    }
+
+    fn click(&mut self, mouse: MouseEvent, extend: bool) {
+        let projection = self.projection();
+        let source = self.editor.buffer.text();
+        let hit = self.view.hit(&projection, source, mouse.column, mouse.row);
+        if let Some(position) = hit {
+            let extend = extend || mouse.modifiers.contains(KeyModifiers::SHIFT);
+            self.editor.click(position, extend);
+            // The view stays put: after a click on a deleted row the cursor's
+            // line may be below the screen, and the row must not jump away.
+            self.follow = false;
+        }
+    }
+}
