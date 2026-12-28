@@ -9,13 +9,15 @@ use std::sync::atomic::{AtomicU32, Ordering};
 
 /// Names left behind by earlier runs are skipped, never reused.
 const ATTEMPTS: u32 = 100;
+/// Where the system's temporary directory is without `TMPDIR`.
+const DEFAULT_TEMP_DIR: &str = "/tmp";
 
 pub(super) struct PrivateDir(PathBuf);
 
 impl PrivateDir {
     pub fn new() -> std::io::Result<Self> {
         static NEXT: AtomicU32 = AtomicU32::new(0);
-        let parent = std::path::absolute(std::env::temp_dir())?;
+        let parent = std::path::absolute(system_temp_dir())?;
         for _ in 0..ATTEMPTS {
             let number = NEXT.fetch_add(1, Ordering::Relaxed);
             let name = format!("domain-lens-{}-{number}", std::process::id());
@@ -36,6 +38,16 @@ impl PrivateDir {
     /// Whether it lies under `dir`, however either path is spelled.
     pub fn is_inside(&self, dir: &Path) -> std::io::Result<bool> {
         Ok(self.0.canonicalize()?.starts_with(dir.canonicalize()?))
+    }
+}
+
+/// An empty `TMPDIR` names no directory, so it counts as unset.
+fn system_temp_dir() -> PathBuf {
+    let named = std::env::temp_dir();
+    if named.as_os_str().is_empty() {
+        PathBuf::from(DEFAULT_TEMP_DIR)
+    } else {
+        named
     }
 }
 

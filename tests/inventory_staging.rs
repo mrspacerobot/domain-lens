@@ -533,3 +533,14 @@ fn a_temp_dir_inside_the_worktree_is_refused() {
     assert!(stderr.contains("set TMPDIR"), "{stderr}");
     assert_eq!(fs::read_dir(repo.dir.join("tmp")).unwrap().count(), 0);
 }
+
+#[test]
+fn an_empty_temp_dir_setting_counts_as_unset() {
+    let repo = Repo::new(&[("sub/a", "a\n")]);
+
+    let output = review_with_temp_dir(&repo, "");
+
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(output.status.success(), "{stderr}");
+    assert!(String::from_utf8_lossy(&output.stdout).contains("sub/a"));
+}
