@@ -171,7 +171,7 @@ off mouse capture and bracketed paste, and showed the cursor.
 Run in Ghostty, then Alacritty, then a Herdr pane:
 
 ```text
-cd /home/dylan/Projects/domain-lens/.claude/worktrees/issue-3/experiments/inline-editor && cargo run --locked
+cd experiments/inline-editor && cargo run --locked
 ```
 
 Add `-- --vim` to start in Vim mode. Nothing outside a temporary copy is written.
