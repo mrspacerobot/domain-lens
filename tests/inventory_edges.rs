@@ -437,3 +437,15 @@ fn an_untracked_file_in_a_submodule_counts_even_when_status_hides_it() {
 
     assert!(only(&inventory).labels().contains(&Label::Modified));
 }
+
+#[test]
+fn a_move_added_with_intent_is_a_rename() {
+    let repo = Repo::new(&[("old.txt", "one\ntwo\nthree\n")]);
+    fs::rename(repo.dir.join("old.txt"), repo.dir.join("new.txt")).unwrap();
+    repo.git(&["add", "--intent-to-add", "new.txt"]);
+
+    let inventory = repo.list();
+
+    let labels = only(&inventory).labels();
+    assert_eq!(labels, [Label::Renamed, Label::Unstaged]);
+}

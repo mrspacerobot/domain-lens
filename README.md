@@ -14,7 +14,7 @@ An early exploration of an agent-independent terminal tool for understanding a s
 
 ## Build the Rust workspace
 
-The Rust app currently resolves a review's repository, worktree, branch, target and fixed baseline, and prints them as text. The terminal UI, editor, change inventory and analyzer are future issues.
+The Rust app currently resolves a review's repository, worktree, branch, target and fixed baseline, lists the files that changed since that baseline, and prints both as text. The terminal UI, editor and analyzer are future issues.
 
 Linux is the first development and validation platform; Windows and macOS are later targets. On Linux you need:
 
@@ -51,7 +51,23 @@ domain-lens .                       # reuse the stored target and baseline
 domain-lens [PATH] --reset-base     # adopt today's merge base
 ```
 
-PATH may be any directory inside a worktree, and defaults to the current directory when an option is given; with `cargo run --locked -- . --target main` you can try it from a checkout. Run without any argument, `domain-lens` prints help. The output names the repository, worktree, branch, `HEAD`, target and base.
+PATH may be any directory inside a worktree, and defaults to the current directory when an option is given; with `cargo run --locked -- . --target main` you can try it from a checkout. Run without any argument, `domain-lens` prints help. The output names the repository, worktree, branch, `HEAD`, target and base, followed by the changed files:
+
+```text
+Changes:    4 files
+  cancel.txt  [staged, unstaged]
+      No net change: the working tree matches the base, but the index does not.
+  new file.txt  [added, untracked]
+  old.txt -> new.txt  [renamed, committed]
+  unstaged.txt  [modified, executable bit changed, unstaged]
+```
+
+A file is listed when the base, `HEAD`, the index or the working tree differ, so a change that was undone later still appears, with a note. Untracked files are included unless they are ignored. The labels are independent: `added`, `deleted`, `modified`, `renamed`, `executable bit changed` and `file type changed` compare the working tree with the base (`renamed` also covers a rename that only `HEAD` or the index has); `committed`, `staged` and `unstaged` say which step holds a difference.
+
+- A file moved with `mv` and not added shows as a deletion and an untracked file. A file that is new on the branch and then renamed shows as an addition under its new name.
+- Git's own conversions apply to working files, including configured clean filters such as Git LFS's, so those programs run. A file whose filter fails is listed as unreadable. External diff and textconv helpers never run.
+- Content over 8 MiB is listed but not examined.
+- Git decides which tracked files to read again from their timestamps and sizes.
 
 The base is the merge base of the target and `HEAD` when you chose the target. It stays put when either moves; if the merge base would now differ, the output says so and `--reset-base` or another `--target` adopts a new one. A detached `HEAD` needs `--target` every time.
 

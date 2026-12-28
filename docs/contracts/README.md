@@ -98,7 +98,7 @@ One `FileState` keeps four representations: `base`, `head`, `index`, `worktree`.
 | Rename | The representations carry different `path` values. |
 | Conflict | `index` is `conflicted`. |
 | Cannot be read | That representation is `unreadable`. |
-| Untracked | `index` absent and `worktree` present or unreadable. |
+| Untracked | `index` absent and `worktree` present or unreadable. An intent-to-add entry reads this way, since nothing of it is staged. |
 
 A path is `{"kind":"portable","path":…}` or `{"kind":"unrepresentable","display","raw_hex","reason"}` with reason `not_utf8` or `not_portable`. The reason must agree with the bytes: `not_utf8` bytes are not valid UTF-8, and `not_portable` bytes are UTF-8 that is not a portable path. `InventoryPath::from_bytes` picks the case from Git's bytes. An unrepresentable path stays in the inventory but cannot be linked from a flow or flag. `display` is lossy and must never be used to open a file; `raw_hex` holds Git's bytes.
 
