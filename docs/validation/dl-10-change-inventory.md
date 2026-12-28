@@ -2,7 +2,7 @@
 
 Issue: [#10](https://github.com/mrspacerobot/domain-lens/issues/10). Updated: 2026-12-28. Criteria are as `gh issue view 10` read on that date.
 
-Starting revision: `ab3bf1b` (the finished DL-09 branch), clean tree, branch `issue-10-change-inventory`. Tested revision: `0c52d15`. This document was updated afterwards and contains no code.
+Starting revision: `ab3bf1b` (the finished DL-09 branch), clean tree, branch `issue-10-change-inventory`. Tested revision: `8a93869` (225 tests). This document was updated afterwards and contains no code.
 
 ## Acceptance evidence
 
@@ -12,7 +12,7 @@ While the implementation was built, the manifest was corrected in these places, 
 
 - a conflicted file is neither staged nor unstaged;
 - a file both sides added is also committed, since `HEAD` has it;
-- `old-reused.txt` is renamed away in a commit and written again, so it is untracked, not tracked and edited;
+- `old-reused.txt` is renamed away in a commit and written again. First it was listed as one modified, untracked file; since the third review it is a new untracked file, and `reused-target.txt` is the renamed one, as `git status` reads the two steps;
 - an untracked or intent-to-add file is not also unstaged.
 
 | Criterion | Evidence |
@@ -36,7 +36,7 @@ Three of them had one cause: `git hash-object` does not convert like `git add`, 
 |---|---|---|---|
 | 1 | An untracked directory with its own `.git` was asked for its status, which runs filters from its configuration, without Git's ownership check (`f3e879b`) | Only `HEAD` is read unless the index registers a submodule there. Git finds the repository itself. Worktree comparisons use `--ignore-submodules=all`, so Git does not enter submodules on its own | `an_unregistered_nested_repository_runs_none_of_its_programs` (a planted filter leaves no trace), `a_submodule_owned_by_someone_else_is_not_entered`, `a_directory_with_a_broken_git_directory_is_not_read_as_the_outer_one` (added with the fix) |
 | 2 | An untouched CRLF file under `autocrlf` read as unstaged, not committed (`723665a`) | The temporary index | `an_untouched_crlf_file_is_not_reported_as_unstaged` |
-| 3 | A staged copy took over an earlier rename (`3e56da2`) | A later representation takes another name only when the earlier one is gone from it | `a_staged_copy_does_not_take_over_an_earlier_rename`; `a_second_rename_is_followed` (guard) |
+| 3 | A staged copy took over an earlier rename (`3e56da2`) | Superseded by the third review | `a_staged_copy_does_not_take_over_an_earlier_rename`; `a_second_rename_is_followed` (guard) |
 | 4 | An unreadable index entry was reported as `HEAD` differing from the base (`4142e41`) | Unknown, with its own line in the output | `an_unreadable_index_entry_says_nothing_about_head`, `a_change_only_in_head_is_still_reported_as_such` (guard), `tests/cli.rs`: `a_comparison_that_cannot_be_made_is_reported_as_unknown` (added with the fix) |
 | 5 | A conflicted submodule never checked out showed as deleted (`f3e879b`) | A registered submodule includes the sides of a conflict | `a_conflicted_submodule_that_was_never_checked_out_is_not_deleted` |
 | 6 | A submodule that cannot be entered disappeared (`f3e879b`) | Only a missing `.git` makes an ordinary directory | `a_submodule_that_cannot_be_entered_stays_listed` |
@@ -55,7 +55,7 @@ A review of `7413afd...f6d2bf2` found seven more problems. All are fixed. Each w
 | # | Finding | Fix | Evidence |
 |---|---|---|---|
 | 1 | With `core.ignoreStat=true` every seeded entry was assume-unchanged, so an edited file was not read and left the inventory (`da8dfe3`) | The setting is forced off for the throwaway index | `tests/inventory_staging.rs`: `an_edit_is_listed_with_ignore_stat` and the comparison below |
-| 2 | A file moved onto an earlier new name (`git mv b c`, `git mv x b`) was shown as content of the file renamed first (`4edd730`) | A later representation leaves the earlier name when Git gives that path to another file. A name whose content is unchanged from the earlier representation is not given away | `a_file_renamed_onto_an_earlier_new_name_keeps_its_own_content`, `an_unchanged_new_name_stays_with_the_file_that_was_moved_there`, `tests/inventory_random.rs` |
+| 2 | A file moved onto an earlier new name (`git mv b c`, `git mv x b`) was shown as content of the file renamed first (`4edd730`) | Superseded by the third review | See below |
 | 3 | A filter turned off with an empty command was made required, and its files read as unreadable (`da8dfe3`) | Only filters that would run a command are made required: `process` if set, else `clean`, last value of each | `a_filter_turned_off_makes_nothing_unreadable`, four filter cases in the comparison |
 | 4 | A submodule removed with `git rm --cached` and edited inside read as matching the base (`80059ed`) | It is recorded as unreadable: local changes were not checked. `git status` is still only run in submodules the index registers | `a_submodule_removed_from_the_index_is_not_claimed_to_match` |
 | 5 | A conflicted executable or symlink lost its mode under `core.fileMode=false` or `core.symlinks=false` (`da8dfe3`) | A conflict is seeded as one entry with the mode `git add` would take (ours, else the ancestor's, else theirs) and, for line endings, the content of ours only, else empty | `a_conflicted_executable_keeps_its_mode`, five conflict cases in the comparison |
@@ -94,13 +94,41 @@ It contradicted one suggestion from the review. For a conflict without our side,
 
 ### Randomized histories
 
-`tests/inventory_random.rs` runs two sets of histories on four files with a fixed seed, in about 5 seconds. The first has 250 histories of 14 operations: writes, deletions, staging, commits, `git mv`, plain moves, restores from the index and the base, unstaging, `rm --cached` and stale timestamps. A model of four maps, updated by each operation and never by comparing, gives the versions every representation must show. Each differing path's versions must appear exactly once and nothing else, and an entry is "no net change" exactly when its working file equals its base.
+`tests/inventory_random.rs` runs 250 histories of 14 operations on four files with a fixed seed: writes, deletions, staging, commits, `git mv`, plain moves, restores from the index and the base, unstaging, `rm --cached` and stale timestamps. A model of four maps, updated by each operation and never by comparing, gives the versions every representation must show. Each differing path's versions must appear exactly once and nothing else, and an entry is "no net change" exactly when its working file equals its base.
 
-The second set has 400 histories of 7 operations that mostly move, copy and commit two unlike files. Both sets also check grouping against the renames Git itself reports from the base: a version is under another name only if Git reported that rename, no entry holds a path Git gives to another file, and a name stays with its file in the next representation while its content is unchanged or Git does not give it away.
+It found no fault in the inventory. Two failures in longer runs were the test's own: it reset timestamps to one fixed value, and an edit of the same size with the same timestamp is invisible to Git. To see that it can fail, faults were planted one at a time: membership ignoring differences, untracked files dropped, the index trusted for modified files and a wrong net change. It has no conflicts, submodules, modes, symlinks, intent-to-add or settings, and it does not check which versions belong together.
 
-In the first review it found no fault in the inventory. Two failures in longer runs were the test's own: it reset timestamps to one fixed value, and an edit of the same size with the same timestamp is invisible to Git. With that fixed, it passed 4,000 histories for each of six other seeds (6 to 30 operations) before the operation weights were changed, and 8,000 histories of 20 operations after.
+## Third review: following files step by step
 
-To see that it can fail, faults were planted one at a time. It caught membership ignoring differences, renames kept while the old path exists, untracked files dropped, the index trusted for modified files and a wrong net change; the last was only caught after staging, committing and restoring were weighted more heavily. The grouping check, added in the second review, catches both grouping faults when planted: following an earlier name that Git gives to another file, and preferring a staged copy to the earlier name. It does not catch removal of the unchanged-name rule, which only shows with files alike enough for Git to confuse them; `an_unchanged_new_name_stays_with_the_file_that_was_moved_there` covers that. With the grouping check, 4,000 histories of the first set and 6,000 of 10 moves passed for each of three other seeds. There are no conflicts, submodules, modes, symlinks, intent-to-add or settings.
+A review of `f6d2bf2...a51d5ac` found three more defects in how versions were grouped, and one in the temporary directory. The grouping compared each representation with the base on its own and reconciled the three answers by guessing. It was replaced rather than patched (`8a93869`).
+
+Each file is now followed from the base to `HEAD`, to the index, to the working tree, with Git's renames for that one step (`diff-tree`, `diff-index --cached HEAD`, `diff-files`; `-M50% -l7000`):
+
+1. A path on both sides of a step is the same file, whatever it holds.
+2. Otherwise Git's rename for the step takes the file to its new name.
+3. A file that has gone keeps its last name, and is the same file if that name comes back without being the target of a rename. If it does not, but the file's base path does and no other file has it, it is the same file again.
+4. Anything else is a new file.
+
+Every path of a representation so belongs to exactly one file, in n log n time.
+
+What follows from this:
+
+- With `a -> b` committed, then `b -> c` and `x -> b` staged, `b` is the same file with new content, `c` is new and `x` is deleted, as `git status` shows it.
+- A new file at the old path of a renamed one is its own entry. So two entries can share a path, one as its base path and one as its current path, and two can be listed under one path when a deleted file's name is taken by a rename. `docs/contracts/README.md` says so; nothing looks an entry up by one path.
+- `git mv a c` followed by `mv c a` is one entry. It is listed as `a -> c` although the working file is at `a` again, since `rename()` reports a rename the index has.
+- A file committed as new and then renamed is one entry, listed as added under the new name, not labelled as renamed.
+- Content that only matches across two steps is not paired: a file removed in a commit and added to the index under another name is a deletion and an addition, where comparing the index with the base would call it a rename.
+
+| Test | What it checks |
+|---|---|
+| `tests/inventory_sequences.rs` | Every distinct state within 3 operations (`git mv`, `mv`, `cp`, `rm`, edit, recreate, `add`, `add -N`, commit) of two files on three names, unlike and alike: 914 states, about 1 second on 16 cores. Every version of every changed path is in exactly one entry, rules 1 and 2 hold against `git diff` for each step, and an entry changes path only by such a rename or by going back to its base path. Run once by hand at depth 5 (14,274 states) and on four names at depth 4 (16,946) |
+| Unit tests in `draft.rs` | Rules 3 and 4, and 100,000 renames, which a comparison of every pair would not finish. The enumeration does not catch the removal of rule 3 or of its base path clause; these tests are what covers them |
+| `tests/inventory_review.rs` | The review's two examples, the staged copy and the second rename |
+| `a_renamed_directory_of_thousands_of_files_is_paired_file_by_file` | 3,000 renames through the whole inventory |
+
+By hand, with a release build, a renamed directory of 10,000 files took 0.15 s and 40,000 took 0.54 s.
+
+An empty `TMPDIR` failed the inventory; it now counts as unset (`an_empty_temp_dir_setting_counts_as_unset`).
 
 ## Commands and results
 
@@ -127,8 +155,7 @@ The built binary was also run by hand at `ef1a2b6` on a disposable repository wi
 - **`content_id`** of a working file is the ID of what `git add` would store. `docs/contracts/README.md` and the doc comment on `ContentId` say so.
 - **CRLF:** a path keeps CRLF only while the index has it, as with `git add`. So a file committed with CRLF and then removed from the index under `autocrlf` reads as modified: adding it again would convert it.
 - **Renormalization:** a file Git reads again is shown as `git add` would store it, so a new `text` attribute appears for files with changed timestamps and not for the rest, as in `git status`.
-- **Renames:** `-M50% -l7000`, no copy detection. Pairs come from comparing the base with `HEAD`, the index and the working tree. `HEAD`'s is preferred, and a later one replaces it only where the earlier name is gone or Git gives it to another file and its content has changed. A pair is dropped while something exists at the old path. A failed or skipped detection is reported as a warning; both paths are listed either way.
-- **A rename of a file that is new on the branch** is not labelled: compared with the base it is an addition, and the old name is listed as committed and staged with no net change.
+- **Renames:** `-M50% -l7000`, no copy detection, one step at a time, as described under the third review. A failed or skipped detection is reported as a warning; both paths are listed either way.
 - **A plain `mv`** without `git add` is a deletion and an untracked file.
 - **Intent-to-add** entries read as untracked: the index holds nothing of them.
 - **Working tree reads** use `diff-files`, not `diff`: the porcelain command rewrites the index to refresh timestamps even with optional locks off.
