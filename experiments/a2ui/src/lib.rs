@@ -12,3 +12,4 @@ pub mod problem;
 pub mod render;
 pub mod resolve;
 pub mod safe_text;
+mod wrap;

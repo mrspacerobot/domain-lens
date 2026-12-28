@@ -7,7 +7,7 @@ use serde::de::IgnoredAny;
 use serde_json::value::RawValue;
 
 use crate::problem::Problem;
-use crate::safe_text::SafeText;
+use crate::safe_text::AgentText;
 
 /// The outer error rejects the surface; the inner one only its data.
 pub fn decode(raw: Option<&RawValue>) -> Result<Result<FlowDocument, Problem>, Problem> {
@@ -26,7 +26,7 @@ fn reject_facts(json: &str) -> Result<(), Problem> {
         return Ok(());
     }
     let keys: BTreeMap<String, IgnoredAny> = serde_json::from_str(json)
-        .map_err(|error| Problem::UnreadableData(SafeText::line(&error.to_string())))?;
+        .map_err(|error| Problem::UnreadableData(AgentText::line(&error.to_string())))?;
     match keys.contains_key("facts") {
         true => Err(Problem::WritesFacts),
         false => Ok(()),
@@ -49,5 +49,5 @@ fn flow(json: &str) -> Result<FlowDocument, Problem> {
 }
 
 fn invalid(why: &str) -> Problem {
-    Problem::InvalidData(SafeText::line(why))
+    Problem::InvalidData(AgentText::line(why))
 }

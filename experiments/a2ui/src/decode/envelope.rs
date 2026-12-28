@@ -8,7 +8,7 @@ use serde_json::Value;
 use serde_json::value::RawValue;
 
 use crate::problem::Problem;
-use crate::safe_text::SafeText;
+use crate::safe_text::AgentText;
 
 pub const VERSION: &str = "1.0";
 pub const MAX_BYTES: usize = 1 << 20;
@@ -63,7 +63,7 @@ fn check_kind(json: &str) -> Result<(), Problem> {
         serde_json::from_str(json).map_err(not_a_message)?;
     check_version(keys.get("version").map(Box::as_ref))?;
     match OTHER_MESSAGES.iter().find(|&&kind| keys.contains_key(kind)) {
-        Some(kind) => Err(Problem::UnsupportedMessage(SafeText::name(kind))),
+        Some(kind) => Err(Problem::UnsupportedMessage(kind)),
         None => Ok(()),
     }
 }
@@ -74,10 +74,10 @@ fn check_version(raw: Option<&RawValue>) -> Result<(), Problem> {
     };
     match serde_json::from_str::<String>(raw.get()) {
         Ok(version) if version == VERSION => Ok(()),
-        _ => Err(Problem::UnsupportedVersion(SafeText::name(raw.get()))),
+        _ => Err(Problem::UnsupportedVersion(AgentText::name(raw.get()))),
     }
 }
 
 fn not_a_message(why: impl std::fmt::Display) -> Problem {
-    Problem::NotAMessage(SafeText::name(&why.to_string()))
+    Problem::NotAMessage(AgentText::name(&why.to_string()))
 }

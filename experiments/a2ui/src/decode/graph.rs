@@ -8,7 +8,7 @@ use std::collections::{HashMap, HashSet};
 use serde_json::{Map, Value};
 
 use crate::problem::Problem;
-use crate::safe_text::SafeText;
+use crate::safe_text::AgentText;
 
 pub const MAX_COMPONENTS: usize = 500;
 /// Levels below `root`, the protocol's default structural limit.
@@ -42,14 +42,14 @@ pub fn index(list: &[Value]) -> Result<HashMap<String, Component>, Problem> {
         let component = component(value)?;
         let id = component.id.clone();
         if components.insert(id.clone(), component).is_some() {
-            return Err(Problem::DuplicateId(SafeText::name(&id)));
+            return Err(Problem::DuplicateId(AgentText::name(&id)));
         }
     }
     Ok(components)
 }
 
 fn component(value: &Value) -> Result<Component, Problem> {
-    let invalid = |why| Problem::InvalidComponent(SafeText::name(why));
+    let invalid = Problem::InvalidComponent;
     let mut properties = value.as_object().cloned().ok_or(invalid("not an object"))?;
     let mut take = |key| match properties.remove(key) {
         Some(Value::String(text)) => Ok(text),
@@ -57,7 +57,7 @@ fn component(value: &Value) -> Result<Component, Problem> {
     };
     let (id, kind) = (take("id")?, take("component")?);
     if let Some(bad) = [&id, &kind].into_iter().find(|name| !is_identifier(name)) {
-        return Err(Problem::InvalidId(SafeText::name(bad)));
+        return Err(Problem::InvalidId(AgentText::name(bad)));
     }
     Ok(Component {
         id,
@@ -127,10 +127,10 @@ impl<'a> Walk<'a> {
     }
 
     fn visit(&mut self, parent: &str, child: &str, depth: usize) {
-        let name = SafeText::name(child);
+        let name = AgentText::name(child);
         match self.components.get(child) {
             None => {
-                let parent = SafeText::name(parent);
+                let parent = AgentText::name(parent);
                 self.report(Problem::MissingChild {
                     parent,
                     child: name,
@@ -157,7 +157,7 @@ impl<'a> Walk<'a> {
         lost.retain(|id| !self.seen.contains(id));
         lost.sort_unstable();
         if let Some(first) = lost.first() {
-            let first = SafeText::name(first);
+            let first = AgentText::name(first);
             self.report(Problem::Unreachable {
                 count: lost.len(),
                 first,

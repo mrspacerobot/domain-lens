@@ -40,7 +40,7 @@ fn an_unknown_component_is_named() {
         { "id": "root", "component": "SystemMap" }
     ]))));
     assert!(
-        shown.contains("Unknown component `SystemMap` (`root`) is not shown."),
+        shown.contains("Unknown component, not shown. ! type ┆ SystemMap ! component ┆ root"),
         "{shown}"
     );
 }
@@ -52,7 +52,7 @@ fn a_missing_child_is_named() {
         &["gone"]
     )]))));
     assert!(
-        shown.contains("`root` names a child `gone` that does not exist."),
+        shown.contains("child that does not exist. ! component ┆ root ! child ┆ gone"),
         "{shown}"
     );
 }
@@ -66,7 +66,7 @@ fn an_unsupported_version_is_named_and_nothing_else_is_shown() {
         24,
     ));
     assert!(
-        shown.contains("version \"0.9\"; Domain Lens reads 1.0 only."),
+        shown.contains("Domain Lens reads 1.0 only. ! version ┆ \"0.9\""),
         "{shown}"
     );
     assert!(shown.contains("flags unavailable"), "{shown}");
@@ -76,7 +76,7 @@ fn an_unsupported_version_is_named_and_nothing_else_is_shown() {
 #[test]
 fn the_spec_example_renders_with_one_unknown_component() {
     let shown = prose(&screen(&spec_example()));
-    assert!(shown.contains("Unknown component `SystemMap`"), "{shown}");
+    assert!(shown.contains("! type ┆ SystemMap"), "{shown}");
     assert!(shown.contains("CHECK · question"), "{shown}");
 }
 
@@ -91,10 +91,12 @@ fn bindings_that_resolve_to_nothing_or_a_list_say_so() {
         let text = json!({ "id": "root", "component": "Text", "text": { "@path": path } });
         prose(&screen(&with_components(json!([text]))))
     };
-    assert!(bound("/nope").contains("nothing is at `/nope`"));
-    assert!(bound("/facts/changes").contains("nothing is at"));
+    assert!(
+        bound("/nope").contains("Nothing is at a bound path. ! component ┆ root ! path ┆ /nope")
+    );
+    assert!(bound("/facts/changes").contains("Nothing is at"));
     assert!(bound("/flags").contains("holds a list or object"));
-    assert!(bound("flags").contains("not an absolute path"));
+    assert!(bound("flags").contains("is not absolute"));
     assert!(bound("/schema_version").contains("┆ 2"));
 }
 
@@ -103,13 +105,15 @@ fn marking_returns_an_action_the_host_applies() {
     let view = view(SURFACE);
     let mut state = ReviewState::default();
     assert_eq!(
-        state.input(Input::Mark, &view),
+        state.input(Input::Mark, &view, (80, 24)),
         None,
         "nothing is selected yet"
     );
-    assert_eq!(state.input(Input::Next, &view), None);
+    assert_eq!(state.input(Input::Next, &view, (80, 24)), None);
 
-    let action = state.input(Input::Mark, &view).expect("a flag is selected");
+    let action = state
+        .input(Input::Mark, &view, (80, 24))
+        .expect("a flag is selected");
     let flag = FlagId::new("resort-unvalidated").expect("an ID");
     assert_eq!(action, Action::MarkLookedAt(flag.clone()));
     assert!(
@@ -127,8 +131,8 @@ fn marking_returns_an_action_the_host_applies() {
 fn a_small_screen_scrolls_to_the_selected_flag() {
     let view = view(SURFACE);
     let mut state = ReviewState::default();
-    state.input(Input::Next, &view);
-    state.input(Input::Next, &view);
+    state.input(Input::Next, &view, (80, 24));
+    state.input(Input::Next, &view, (80, 24));
     let shown = to_text(&view, &state, 80, 10);
     assert!(shown.contains("> CHECK"), "{shown}");
     assert!(shown.contains("flags: 1 look first, 1 check"), "{shown}");

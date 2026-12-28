@@ -9,7 +9,7 @@ use super::binding::{self, TextSource as Source};
 use super::envelope::CreateSurface;
 use super::graph::{self, Component, Node};
 use crate::problem::Problem;
-use crate::safe_text::SafeText;
+use crate::safe_text::AgentText;
 
 pub use super::binding::TextSource;
 
@@ -21,8 +21,8 @@ const ENVELOPE: [&str; 3] = ["@catalogId", "@accessibility", "@metadata"];
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum Item {
-    Text { id: SafeText, source: Source },
-    Flags { id: SafeText },
+    Text { id: AgentText, source: Source },
+    Flags { id: AgentText },
     Problem(Problem),
 }
 
@@ -38,7 +38,7 @@ pub fn layout(created: &CreateSurface) -> Vec<Item> {
 fn tree(created: &CreateSurface) -> Result<Vec<Item>, Problem> {
     let catalog: String = field(created.catalog_id.as_deref(), "catalogId", "text")?;
     if catalog != CATALOG_ID {
-        return Err(Problem::UnknownCatalog(SafeText::name(&catalog)));
+        return Err(Problem::UnknownCatalog(AgentText::name(&catalog)));
     }
     let list: Vec<Value> = field(created.components.as_deref(), "components", "a list")?;
     if list.is_empty() {
@@ -75,7 +75,7 @@ fn column_children(component: &Component) -> Vec<&str> {
 }
 
 fn read(component: &Component, items: &mut Vec<Item>) {
-    let id = SafeText::name(&component.id);
+    let id = AgentText::name(&component.id);
     let item = match other_catalog(component) {
         Some(problem) => Err(problem),
         None => match component.kind.as_str() {
@@ -94,11 +94,11 @@ fn read(component: &Component, items: &mut Vec<Item>) {
 fn other_catalog(component: &Component) -> Option<Problem> {
     let named = component.properties.get("@catalogId")?;
     (named.as_str() != Some(CATALOG_ID))
-        .then(|| Problem::UnknownCatalog(SafeText::name(&named.to_string())))
+        .then(|| Problem::UnknownCatalog(AgentText::name(&named.to_string())))
 }
 
-fn unknown_component(id: &SafeText, kind: &str) -> Problem {
-    let name = SafeText::name(kind);
+fn unknown_component(id: &AgentText, kind: &str) -> Problem {
+    let name = AgentText::name(kind);
     Problem::UnknownComponent {
         id: id.clone(),
         name,
@@ -106,7 +106,7 @@ fn unknown_component(id: &SafeText, kind: &str) -> Problem {
 }
 
 fn column(
-    id: &SafeText,
+    id: &AgentText,
     component: &Component,
     items: &mut Vec<Item>,
 ) -> Result<Option<Item>, Problem> {
@@ -122,7 +122,7 @@ fn column(
     })
 }
 
-fn text(id: &SafeText, component: &Component, items: &mut Vec<Item>) -> Result<Item, Problem> {
+fn text(id: &AgentText, component: &Component, items: &mut Vec<Item>) -> Result<Item, Problem> {
     let value = property(id, component, "text", items)?;
     let source = binding::text_source(id, value)?;
     Ok(Item::Text {
@@ -131,7 +131,7 @@ fn text(id: &SafeText, component: &Component, items: &mut Vec<Item>) -> Result<I
     })
 }
 
-fn flags(id: &SafeText, component: &Component, items: &mut Vec<Item>) -> Result<Item, Problem> {
+fn flags(id: &AgentText, component: &Component, items: &mut Vec<Item>) -> Result<Item, Problem> {
     let value = property(id, component, "flags", items)?;
     let must_bind = || Problem::FlagsMustBind { id: id.clone() };
     let object = value.as_object().ok_or_else(must_bind)?;
@@ -143,14 +143,14 @@ fn flags(id: &SafeText, component: &Component, items: &mut Vec<Item>) -> Result<
 
 /// The component's one property, reporting any it should not have.
 fn property<'a>(
-    id: &SafeText,
+    id: &AgentText,
     component: &'a Component,
     name: &'static str,
     items: &mut Vec<Item>,
 ) -> Result<&'a Value, Problem> {
     let allowed = |key: &&String| *key == name || ENVELOPE.contains(&key.as_str());
     if let Some(key) = component.properties.keys().find(|key| !allowed(key)) {
-        let name = SafeText::name(key);
+        let name = AgentText::name(key);
         let id = id.clone();
         items.push(Item::Problem(Problem::UnknownProperty { id, name }));
     }

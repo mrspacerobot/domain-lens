@@ -3,8 +3,8 @@ Domain Lens · flags unavailable · problems: 1
 │REVIEW FLAGS                                                                  │
 │  Unavailable. This does not mean there are none.                             │
 │                                                                              │
-│! This surface uses A2UI version "0.9"; Domain Lens reads 1.0 only.           │
-│                                                                              │
+│! Unsupported A2UI version; Domain Lens reads 1.0 only.                       │
+│!   version ┆ "0.9"                                                           │
 │                                                                              │
 │                                                                              │
 │                                                                              │

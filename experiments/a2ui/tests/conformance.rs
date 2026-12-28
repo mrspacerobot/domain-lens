@@ -10,7 +10,7 @@
 use std::collections::BTreeMap;
 
 use a2ui_prototype::decode::{binding, envelope, graph};
-use a2ui_prototype::safe_text::SafeText;
+use a2ui_prototype::safe_text::AgentText;
 use serde_json::{Map, Value};
 
 const VALIDATOR: &str = include_str!("../spec/conformance/validator_v1_0.yaml");
@@ -158,7 +158,7 @@ fn message_fails(message: &Value, surfaces: &mut Surfaces) -> bool {
 }
 
 fn bad_binding(component: &Value) -> bool {
-    let id = SafeText::name(component["id"].as_str().unwrap_or(""));
+    let id = AgentText::name(component["id"].as_str().unwrap_or(""));
     let properties = component.as_object().into_iter().flat_map(Map::values);
     let mut bindings = properties.filter_map(|value| value.as_object());
     bindings.any(|object| object.contains_key("@path") && binding::path(&id, object).is_err())

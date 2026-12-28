@@ -1,8 +1,6 @@
 //! Everything that can be wrong with a surface, worded for the developer.
 
-use std::fmt::{Display, Formatter};
-
-use crate::safe_text::SafeText;
+use crate::safe_text::AgentText;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Problem {
@@ -10,14 +8,14 @@ pub enum Problem {
         bytes: usize,
         limit: usize,
     },
-    NotAMessage(SafeText),
-    UnsupportedVersion(SafeText),
-    UnsupportedMessage(SafeText),
+    NotAMessage(AgentText),
+    UnsupportedVersion(AgentText),
+    UnsupportedMessage(&'static str),
     WritesFacts,
-    UnreadableData(SafeText),
+    UnreadableData(AgentText),
     NoData,
-    InvalidData(SafeText),
-    UnknownCatalog(SafeText),
+    InvalidData(AgentText),
+    UnknownCatalog(AgentText),
     WrongField {
         name: &'static str,
         expected: &'static str,
@@ -27,146 +25,197 @@ pub enum Problem {
         count: usize,
         limit: usize,
     },
-    InvalidComponent(SafeText),
-    InvalidId(SafeText),
-    DuplicateId(SafeText),
+    InvalidComponent(&'static str),
+    InvalidId(AgentText),
+    DuplicateId(AgentText),
     NoRoot,
     MissingChild {
-        parent: SafeText,
-        child: SafeText,
+        parent: AgentText,
+        child: AgentText,
     },
-    Cycle(SafeText),
-    UsedTwice(SafeText),
+    Cycle(AgentText),
+    UsedTwice(AgentText),
     TooDeep {
         limit: usize,
     },
     Unreachable {
         count: usize,
-        first: SafeText,
+        first: AgentText,
     },
     UnknownComponent {
-        id: SafeText,
-        name: SafeText,
+        id: AgentText,
+        name: AgentText,
     },
     UnknownProperty {
-        id: SafeText,
-        name: SafeText,
+        id: AgentText,
+        name: AgentText,
     },
     MissingProperty {
-        id: SafeText,
+        id: AgentText,
         name: &'static str,
     },
     WrongProperty {
-        id: SafeText,
+        id: AgentText,
         name: &'static str,
         expected: &'static str,
     },
     ReservedKey {
-        id: SafeText,
-        key: SafeText,
+        id: AgentText,
+        key: AgentText,
     },
     OldBinding {
-        id: SafeText,
+        id: AgentText,
     },
     FunctionsUnsupported {
-        id: SafeText,
+        id: AgentText,
     },
     FlagsMustBind {
-        id: SafeText,
+        id: AgentText,
     },
     BindingMissing {
-        id: SafeText,
-        path: SafeText,
+        id: AgentText,
+        path: AgentText,
     },
     BindingWrongType {
-        id: SafeText,
-        path: SafeText,
+        id: AgentText,
+        path: AgentText,
     },
     RelativePath {
-        id: SafeText,
-        path: SafeText,
+        id: AgentText,
+        path: AgentText,
     },
 }
 
-/// One arm per problem, long on purpose: the compiler then refuses a new
-/// problem that has no message.
-impl Display for Problem {
-    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+/// What a problem says: a sentence of the host's, then the agent's text it is
+/// about, each with a label. The sentence cannot hold that text, since
+/// [`AgentText`] cannot be formatted into it.
+pub type Message<'a> = (String, Vec<(&'static str, &'a AgentText)>);
+
+fn plain<'a>(sentence: impl Into<String>) -> Message<'a> {
+    (sentence.into(), Vec::new())
+}
+
+fn about<'a>(sentence: impl Into<String>, label: &'static str, text: &'a AgentText) -> Message<'a> {
+    (sentence.into(), vec![(label, text)])
+}
+
+fn two<'a>(
+    sentence: impl Into<String>,
+    first: (&'static str, &'a AgentText),
+    second: (&'static str, &'a AgentText),
+) -> Message<'a> {
+    (sentence.into(), vec![first, second])
+}
+
+impl Problem {
+    /// One arm per problem, long on purpose: the compiler then refuses a new
+    /// problem that has no message.
+    pub fn message(&self) -> Message<'_> {
         match self {
-            Self::TooLarge { bytes, limit } => {
-                write!(f, "The surface is {bytes} bytes; the limit is {limit}.")
-            }
-            Self::NotAMessage(why) => write!(f, "This is not an A2UI message: {why}"),
-            Self::UnsupportedVersion(found) => write!(
-                f,
-                "This surface uses A2UI version {found}; Domain Lens reads 1.0 only."
+            Self::TooLarge { bytes, limit } => plain(format!(
+                "The surface is {bytes} bytes; the limit is {limit}."
+            )),
+            Self::NotAMessage(why) => about("This is not an A2UI message.", "why", why),
+            Self::UnsupportedVersion(found) => about(
+                "Unsupported A2UI version; Domain Lens reads 1.0 only.",
+                "version",
+                found,
             ),
             Self::UnsupportedMessage(kind) => {
-                write!(f, "Domain Lens reads createSurface only, not {kind}.")
+                plain(format!("Domain Lens reads createSurface only, not {kind}."))
             }
-            Self::WritesFacts => write!(
-                f,
-                "The surface writes to /facts, which only Domain Lens may supply."
+            Self::WritesFacts => {
+                plain("The surface writes to /facts, which only Domain Lens may supply.")
+            }
+            Self::UnreadableData(why) => about(
+                "The dataModel cannot be checked for /facts, so the surface is rejected.",
+                "why",
+                why,
             ),
-            Self::UnreadableData(why) => write!(
-                f,
-                "The dataModel cannot be checked for /facts, so the surface is rejected: {why}"
+            Self::NoData => plain("The surface has no dataModel, so there is no flow data."),
+            Self::InvalidData(why) => about("The flow data is invalid.", "why", why),
+            Self::UnknownCatalog(id) => about("Unknown catalog.", "catalog", id),
+            Self::WrongField { name, expected } => plain(format!("`{name}` must be {expected}.")),
+            Self::NoComponents => plain("The surface has no components."),
+            Self::TooManyComponents { count, limit } => plain(format!(
+                "The surface has {count} components; the limit is {limit}."
+            )),
+            Self::InvalidComponent(why) => plain(format!("A component is malformed: {why}.")),
+            Self::InvalidId(id) => about("Not a valid component ID or type name.", "name", id),
+            Self::DuplicateId(id) => about("Two components have the same ID.", "ID", id),
+            Self::NoRoot => plain("No component has the ID `root`."),
+            Self::MissingChild { parent, child } => two(
+                "A component names a child that does not exist.",
+                ("component", parent),
+                ("child", child),
             ),
-            Self::NoData => write!(f, "The surface has no dataModel, so there is no flow data."),
-            Self::InvalidData(why) => write!(f, "The flow data is invalid: {why}"),
-            Self::UnknownCatalog(id) => write!(f, "Unknown catalog `{id}`."),
-            Self::WrongField { name, expected } => write!(f, "`{name}` must be {expected}."),
-            Self::NoComponents => write!(f, "The surface has no components."),
-            Self::TooManyComponents { count, limit } => {
-                write!(
-                    f,
-                    "The surface has {count} components; the limit is {limit}."
-                )
-            }
-            Self::InvalidComponent(why) => write!(f, "A component is malformed: {why}"),
-            Self::InvalidId(id) => write!(f, "`{id}` is not a valid component ID or type name."),
-            Self::DuplicateId(id) => write!(f, "Two components have the ID `{id}`."),
-            Self::NoRoot => write!(f, "No component has the ID `root`."),
-            Self::MissingChild { parent, child } => {
-                write!(f, "`{parent}` names a child `{child}` that does not exist.")
-            }
-            Self::Cycle(id) => write!(f, "`{id}` contains itself; it is not expanded again."),
-            Self::UsedTwice(id) => write!(f, "`{id}` is used twice; it is shown once."),
-            Self::TooDeep { limit } => write!(f, "Components nest deeper than {limit}."),
-            Self::Unreachable { count, first } => write!(
-                f,
-                "{count} component(s) are not reachable from `root`, first `{first}`."
+            Self::Cycle(id) => about(
+                "A component contains itself; it is not expanded again.",
+                "component",
+                id,
             ),
-            Self::UnknownComponent { id, name } => {
-                write!(f, "Unknown component `{name}` (`{id}`) is not shown.")
+            Self::UsedTwice(id) => about(
+                "A component is used twice; it is shown once.",
+                "component",
+                id,
+            ),
+            Self::TooDeep { limit } => plain(format!("Components nest deeper than {limit}.")),
+            Self::Unreachable { count, first } => about(
+                format!("{count} component(s) are not reachable from `root`."),
+                "first",
+                first,
+            ),
+            Self::UnknownComponent { id, name } => two(
+                "Unknown component, not shown.",
+                ("type", name),
+                ("component", id),
+            ),
+            Self::UnknownProperty { id, name } => two(
+                "A component has an unknown property.",
+                ("component", id),
+                ("property", name),
+            ),
+            Self::MissingProperty { id, name } => {
+                about(format!("A component has no `{name}`."), "component", id)
             }
-            Self::UnknownProperty { id, name } => {
-                write!(f, "`{id}` has an unknown property `{name}`.")
-            }
-            Self::MissingProperty { id, name } => write!(f, "`{id}` has no `{name}`."),
             Self::WrongProperty { id, name, expected } => {
-                write!(f, "`{id}`: `{name}` must be {expected}.")
+                about(format!("`{name}` must be {expected}."), "component", id)
             }
-            Self::ReservedKey { id, key } => write!(f, "`{id}` uses a reserved key `{key}`."),
-            Self::OldBinding { id } => write!(
-                f,
-                "`{id}` binds with `path`; A2UI 1.0 bindings use `@path`."
+            Self::ReservedKey { id, key } => two(
+                "A component uses a reserved key.",
+                ("component", id),
+                ("key", key),
             ),
-            Self::FunctionsUnsupported { id } => {
-                write!(f, "`{id}` calls a function; this catalog has none.")
-            }
-            Self::FlagsMustBind { id } => {
-                write!(f, "`{id}` must bind flags to {{\"@path\": \"/flags\"}}.")
-            }
-            Self::BindingMissing { id, path } => {
-                write!(f, "`{id}`: nothing is at `{path}`.")
-            }
-            Self::BindingWrongType { id, path } => {
-                write!(f, "`{id}`: `{path}` holds a list or object, not text.")
-            }
-            Self::RelativePath { id, path } => {
-                write!(f, "`{id}`: `{path}` is not an absolute path.")
-            }
+            Self::OldBinding { id } => about(
+                "A binding uses `path`; A2UI 1.0 bindings use `@path`.",
+                "component",
+                id,
+            ),
+            Self::FunctionsUnsupported { id } => about(
+                "A component calls a function; this catalog has none.",
+                "component",
+                id,
+            ),
+            Self::FlagsMustBind { id } => about(
+                "Flags must bind to {\"@path\": \"/flags\"}.",
+                "component",
+                id,
+            ),
+            Self::BindingMissing { id, path } => two(
+                "Nothing is at a bound path.",
+                ("component", id),
+                ("path", path),
+            ),
+            Self::BindingWrongType { id, path } => two(
+                "A bound path holds a list or object, not text.",
+                ("component", id),
+                ("path", path),
+            ),
+            Self::RelativePath { id, path } => two(
+                "A bound path is not absolute.",
+                ("component", id),
+                ("path", path),
+            ),
         }
     }
 }

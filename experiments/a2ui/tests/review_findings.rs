@@ -94,7 +94,7 @@ fn a_flag_names_its_flow() {
     message["createSurface"]["dataModel"]["flags"][0]["flow"] = json!("ski-report");
     let shown = shown(&message);
     assert!(
-        shown.contains("component service (flow ski-report)"),
+        shown.contains("component ┆ service flow ┆ ski-report"),
         "{shown}"
     );
 }
@@ -130,7 +130,7 @@ fn a_rejected_surface_still_says_the_flags_are_unavailable() {
         shown.contains("REVIEW FLAGS Unavailable. This does not mean there are none."),
         "{shown}"
     );
-    assert!(shown.contains("version \"0.9\""), "{shown}");
+    assert!(shown.contains("version ┆ \"0.9\""), "{shown}");
 }
 
 /// Scrolls `by` lines on an 80x24 screen and returns what is then shown.
@@ -146,7 +146,7 @@ fn the_end_of_a_long_flag_can_be_reached() {
     let reason = format!("{}THE END", "word ".repeat(600));
     message["createSurface"]["dataModel"]["flags"][1]["reason"] = json!(reason);
     let mut state = ReviewState::default();
-    state.input(Input::Next, &view(&message.to_string()));
+    state.input(Input::Next, &view(&message.to_string()), (80, 24));
     let bottom = scrolled(&message, &mut state, 1000);
     assert!(prose(&bottom).contains("Ski report request"), "{bottom}");
     let higher = scrolled(&message, &mut state, -10);
@@ -167,4 +167,74 @@ fn scrolling_is_clamped_and_works_without_flags() {
     assert_ne!(above, bottom, "one step back moves at once");
     let top = scrolled(&message, &mut state, -1000);
     assert!(top.contains("REVIEW FLAGS"), "{top}");
+}
+
+/// Eight flags, so that the first can be scrolled off an 80x24 screen.
+fn many_flags() -> Value {
+    let mut message = surface();
+    let flag = message["createSurface"]["dataModel"]["flags"][1].clone();
+    let flags: Vec<Value> = (0..8)
+        .map(|at| {
+            let mut flag = flag.clone();
+            flag["id"] = json!(format!("flag-{at}"));
+            flag
+        })
+        .collect();
+    message["createSurface"]["dataModel"]["flags"] = json!(flags);
+    message
+}
+
+/// Presses `mark` and says how many flags are then marked, with the screen.
+fn mark(message: &Value, state: &mut ReviewState) -> (String, String) {
+    let view = view(&message.to_string());
+    if let Some(action) = state.input(Input::Mark, &view, (80, 24)) {
+        state.apply(action);
+    }
+    let screen = render::to_text(&view, state, 80, 24);
+    let header = screen.lines().next().unwrap_or_default().to_owned();
+    (header, screen)
+}
+
+#[test]
+fn mark_first_brings_a_hidden_flag_into_view() {
+    let message = many_flags();
+    let mut state = ReviewState::default();
+    state.input(Input::Next, &view(&message.to_string()), (80, 24));
+    let away = scrolled(&message, &mut state, 1000);
+    assert!(!away.contains("> LOOK FIRST"), "{away}");
+
+    let (header, screen) = mark(&message, &mut state);
+    assert!(header.contains("0 looked at"), "{screen}");
+    assert!(screen.contains("> LOOK FIRST"), "{screen}");
+    let (header, screen) = mark(&message, &mut state);
+    assert!(header.contains("1 looked at"), "{screen}");
+}
+
+#[test]
+fn a_flag_being_read_is_marked_at_once() {
+    let mut message = surface();
+    let reason = format!("{}THE END", "word ".repeat(600));
+    message["createSurface"]["dataModel"]["flags"][1]["reason"] = json!(reason);
+    let mut state = ReviewState::default();
+    state.input(Input::Next, &view(&message.to_string()), (80, 24));
+    scrolled(&message, &mut state, 12);
+    let (header, screen) = mark(&message, &mut state);
+    assert!(header.contains("1 looked at"), "{screen}");
+}
+
+#[test]
+fn long_ids_do_not_push_out_the_file_or_the_flow() {
+    for length in [400, 4000] {
+        let mut message = surface();
+        let flag = &mut message["createSurface"]["dataModel"]["flags"][0];
+        flag["node"] = json!("n".repeat(length));
+        flag["flow"] = json!("ski-report");
+        flag["path"] = json!("src/kept.rs");
+        let screen = text(&view(&message.to_string()), 80, 200);
+        assert!(screen.contains("ski-report"), "{screen}");
+        assert!(screen.contains("src/kept.rs"), "{screen}");
+        message["createSurface"]["dataModel"]["flags"][0]["flow"] = json!("f".repeat(length));
+        let screen = text(&view(&message.to_string()), 80, 200);
+        assert!(screen.contains("src/kept.rs"), "{screen}");
+    }
 }

@@ -10,11 +10,11 @@ use ratatui::widgets::{Block as Border, Paragraph};
 use ratatui::{Frame, Terminal};
 
 use crate::host::ReviewState;
+use crate::problem::Problem;
 use crate::resolve::{Block, FlagRow, Flags, View};
-use crate::safe_text::SafeText;
+use crate::safe_text::AgentText;
+use crate::wrap::wrap;
 
-/// Marks text the agent wrote, so it cannot pass for the list or a notice.
-const AGENT: &str = "┆ ";
 const KEYS: &str = "up/down: scroll · next/previous: choose a flag · mark: looked at";
 const FLAGS_ABOVE: &str = "↑ The review flags are listed at the top.";
 
@@ -22,24 +22,34 @@ const FLAGS_ABOVE: &str = "↑ The review flags are listed at the top.";
 #[derive(Default)]
 struct Body {
     lines: Vec<Line<'static>>,
-    selected: Option<(usize, usize)>,
+    selected: Option<Selected>,
     width: usize,
 }
 
+/// Line numbers of the selected flag.
+#[derive(Clone, Copy)]
+struct Selected {
+    start: usize,
+    /// Past the lines that say which flag it is; the reason follows.
+    named: usize,
+    end: usize,
+}
+
 impl Body {
-    fn push_agent(&mut self, indent: usize, text: &SafeText) {
-        let room = self.width.saturating_sub(indent + columns(AGENT));
-        for line in wrap(text.as_str(), room) {
-            self.lines
-                .push(Line::raw(format!("{:indent$}{AGENT}{line}", "")));
-        }
+    /// The only way agent text gets into the body.
+    fn push_agent(&mut self, label: &str, text: &AgentText) {
+        let lines = text.marked(label, self.width);
+        self.lines.extend(lines.into_iter().map(Line::raw));
     }
 
-    /// Every line of a notice is marked: a notice quotes agent text, and a
-    /// wrapped line of it must not read as part of the screen's own list.
-    fn push_notice(&mut self, text: &str) {
-        for line in wrap(text, self.width.saturating_sub(2)) {
+    /// Every line of a notice starts with `!`; what it quotes is marked.
+    fn push_notice(&mut self, problem: &Problem) {
+        let (sentence, quoted) = problem.message();
+        for line in wrap(&sentence, self.width.saturating_sub(2)) {
             self.lines.push(Line::styled(format!("! {line}"), bold()));
+        }
+        for (label, text) in quoted {
+            self.push_agent(&format!("!   {label} "), text);
         }
     }
 
@@ -76,12 +86,30 @@ fn areas(screen: Rect) -> [Rect; 3] {
 /// Moves the body up (negative) or down on a screen of `size`, never past
 /// either end.
 pub fn scroll_by(state: &mut ReviewState, view: &View, size: (u16, u16), lines: isize) {
+    let (content, height) = laid_out(state, view, size);
+    let moved = top(&content, state, height).saturating_add_signed(lines);
+    state.scroll = Some(moved.min(last_top(&content, height)));
+}
+
+/// Whether the developer can see which flag is selected: the lines that name it
+/// are all on screen, or the screen holds nothing but that flag.
+pub fn selected_in_view(state: &ReviewState, view: &View, size: (u16, u16)) -> bool {
+    let (content, height) = laid_out(state, view, size);
+    let first = top(&content, state, height);
+    let past = first + height;
+    content.selected.is_some_and(|flag| {
+        let named = first <= flag.start && flag.named <= past;
+        let inside = flag.start <= first && past <= flag.end;
+        height > 0 && (named || inside)
+    })
+}
+
+/// The body as drawn on a screen of `size`, and how many lines of it fit.
+fn laid_out(state: &ReviewState, view: &View, size: (u16, u16)) -> (Body, usize) {
     let [_, body, _] = areas(Rect::new(0, 0, size.0, size.1));
     let inner = Border::bordered().inner(body);
     let content = content(view, state, usize::from(inner.width));
-    let height = usize::from(inner.height);
-    let moved = top(&content, state, height).saturating_add_signed(lines);
-    state.scroll = Some(moved.min(last_top(&content, height)));
+    (content, usize::from(inner.height))
 }
 
 /// Renders into an off-screen terminal and returns its rows as text.
@@ -116,7 +144,7 @@ fn counts(rows: &[FlagRow], state: &ReviewState) -> String {
         .iter()
         .filter(|r| r.level == FlagLevel::LookFirst)
         .count();
-    let seen = rows.iter().filter(|r| state.is_looked_at(&r.id)).count();
+    let seen = rows.iter().filter(|r| state.is_looked_at(&r.id.0)).count();
     let check = rows.len() - first;
     format!("flags: {first} look first, {check} check, {seen} looked at")
 }
@@ -128,8 +156,8 @@ fn content(view: &View, state: &ReviewState, width: usize) -> Body {
     };
     for block in &view.blocks {
         match block {
-            Block::Text(text) => body.push_agent(0, text),
-            Block::Notice(problem) => body.push_notice(&problem.to_string()),
+            Block::Text(text) => body.push_agent("", text),
+            Block::Notice(problem) => body.push_notice(problem),
             Block::Flags => flag_list(&mut body, &view.flags, state),
             Block::FlagsAbove => body.push(0, FLAGS_ABOVE, Style::new()),
         }
@@ -159,7 +187,7 @@ fn flag_list(body: &mut Body, flags: &Flags, state: &ReviewState) {
 fn flag(body: &mut Body, row: &FlagRow, state: &ReviewState, selected: bool) {
     let start = body.lines.len();
     let marker = if selected { ">" } else { " " };
-    let seen = if state.is_looked_at(&row.id) {
+    let seen = if state.is_looked_at(&row.id.0) {
         "  [looked at]"
     } else {
         ""
@@ -167,13 +195,27 @@ fn flag(body: &mut Body, row: &FlagRow, state: &ReviewState, selected: bool) {
     let (level, kind, origin) = (level(row.level), kind(row.kind), origin(row.origin));
     let head = format!("{marker} {level} · {kind} · raised by the {origin}{seen}");
     body.push(0, &head, if selected { reversed() } else { bold() });
-    body.push(4, row.target.as_str(), Style::new());
-    if let Some(source) = &row.source {
-        body.push(4, source.as_str(), Style::new());
-    }
-    body.push_agent(4, &row.reason);
+    flag_fields(body, row);
+    let named = body.lines.len();
+    body.push_agent("    ", &row.reason);
     if selected {
-        body.selected = Some((start, body.lines.len()));
+        let end = body.lines.len();
+        body.selected = Some(Selected { start, named, end });
+    }
+}
+
+/// What the flag points at, one labelled field to a line.
+fn flag_fields(body: &mut Body, row: &FlagRow) {
+    let fields = [
+        ("component", &row.node),
+        ("flow", &row.flow),
+        ("file", &row.file),
+        ("source", &row.source),
+    ];
+    for (label, text) in fields {
+        if let Some(text) = text {
+            body.push_agent(&format!("    {label:<9} "), text);
+        }
     }
 }
 
@@ -182,54 +224,13 @@ fn flag(body: &mut Body, row: &FlagRow, state: &ReviewState, selected: bool) {
 fn top(body: &Body, state: &ReviewState, height: usize) -> usize {
     let follow = body
         .selected
-        .map_or(0, |(start, end)| end.saturating_sub(height).min(start));
+        .map_or(0, |flag| flag.end.saturating_sub(height).min(flag.start));
     state.scroll.unwrap_or(follow).min(last_top(body, height))
 }
 
 fn last_top(body: &Body, height: usize) -> usize {
     // The last line is the space after the last block.
     body.lines.len().saturating_sub(height + 1)
-}
-
-/// Greedy word wrap by terminal columns. Long words are split.
-fn wrap(text: &str, width: usize) -> Vec<String> {
-    let width = width.max(2);
-    text.split('\n')
-        .flat_map(|paragraph| wrap_paragraph(paragraph, width))
-        .collect()
-}
-
-fn wrap_paragraph(paragraph: &str, width: usize) -> Vec<String> {
-    let mut lines = vec![String::new()];
-    for word in paragraph.split(' ') {
-        add_word(&mut lines, word, width);
-    }
-    lines
-}
-
-fn add_word(lines: &mut Vec<String>, word: &str, width: usize) {
-    let used = lines.last().map_or(0, |line| columns(line));
-    let gap = usize::from(used > 0);
-    if used + gap + columns(word) <= width {
-        let line = lines.last_mut().expect("never empty");
-        line.push_str(&" ".repeat(gap));
-        line.push_str(word);
-        return;
-    }
-    if used > 0 {
-        lines.push(String::new());
-    }
-    for c in word.chars() {
-        let line = lines.last_mut().expect("never empty");
-        if columns(line) + columns(c.encode_utf8(&mut [0; 4])) > width {
-            lines.push(String::new());
-        }
-        lines.last_mut().expect("never empty").push(c);
-    }
-}
-
-fn columns(text: &str) -> usize {
-    unicode_width::UnicodeWidthStr::width(text)
 }
 
 fn bold() -> Style {

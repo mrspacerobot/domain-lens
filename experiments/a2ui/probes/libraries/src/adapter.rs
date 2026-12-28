@@ -3,7 +3,7 @@
 //! items the renderer draws. Kept small to measure the glue.
 
 use a2ui_prototype::decode::{Item, TextSource};
-use a2ui_prototype::safe_text::SafeText;
+use a2ui_prototype::safe_text::AgentText;
 use a2ui_rs::catalog::Catalog;
 use a2ui_rs::resolution::{LocalFunctions, ResolvedComponent};
 use a2ui_rs::validation::{MessageProcessor, ValidationConfig};
@@ -28,7 +28,7 @@ pub fn layout(message: &Value, catalog: &Value) -> Result<Vec<Item>, String> {
 }
 
 fn collect(node: &ResolvedComponent, items: &mut Vec<Item>) {
-    let id = SafeText::name(&node.id);
+    let id = AgentText::name(&node.id);
     match node.component.as_str() {
         "Text" => items.push(Item::Text {
             id,

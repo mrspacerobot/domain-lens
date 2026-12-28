@@ -4,6 +4,7 @@ use std::collections::BTreeSet;
 
 use domain_lens::model::flow::FlagId;
 
+use crate::render;
 use crate::resolve::{Flags, View};
 
 #[derive(Clone, Copy, Debug)]
@@ -29,8 +30,10 @@ pub struct ReviewState {
 }
 
 impl ReviewState {
-    /// Moves the selection, or returns the action the input asks for.
-    pub fn input(&mut self, input: Input, view: &View) -> Option<Action> {
+    /// Moves the selection, or returns the action the input asks for. `size`
+    /// is the screen the developer sees: a flag that is not on it is not marked
+    /// but brought back into view.
+    pub fn input(&mut self, input: Input, view: &View, size: (u16, u16)) -> Option<Action> {
         let Flags::Listed(rows) = &view.flags else {
             return None;
         };
@@ -43,12 +46,22 @@ impl ReviewState {
             Input::Previous => {
                 self.selected = Some(self.selected.map_or(0, |at| at.saturating_sub(1)))
             }
-            Input::Mark => {
-                let row = rows.get(self.selected?)?;
-                return Some(Action::MarkLookedAt(row.id.clone()));
-            }
+            Input::Mark => return self.mark(view, size),
         }
         None
+    }
+
+    /// Marks the selected flag if it is on screen; otherwise returns to it.
+    fn mark(&mut self, view: &View, size: (u16, u16)) -> Option<Action> {
+        let Flags::Listed(rows) = &view.flags else {
+            return None;
+        };
+        let row = rows.get(self.selected?)?;
+        if !render::selected_in_view(self, view, size) {
+            self.scroll = None;
+            return None;
+        }
+        Some(Action::MarkLookedAt(row.id.0.clone()))
     }
 
     pub fn apply(&mut self, action: Action) {

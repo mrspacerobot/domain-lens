@@ -44,7 +44,7 @@ fn a_duplicate_id_makes_the_layout_unusable_but_keeps_the_flags() {
         text("root", "second body")
     ])));
     assert!(
-        shown.contains("Two components have the ID `root`."),
+        shown.contains("Two components have the same ID. ! ID ┆ root"),
         "{shown}"
     );
     assert!(shown.contains("LOOK FIRST · risk"), "{shown}");
@@ -59,7 +59,10 @@ fn repeated_references_do_not_multiply() {
         list.push(column(&format!("c{at}"), &[child.as_str(); 4]));
     }
     list.push(text("c40", "leaf"));
-    assert!(shown(&with_components(Value::Array(list))).contains("is used twice"));
+    assert!(
+        shown(&with_components(Value::Array(list)))
+            .contains("is used twice; it is shown once. ! component ┆ c")
+    );
 }
 
 #[test]

@@ -1,13 +1,14 @@
 //! Bindings applied: exactly what will be shown, with no terminal involved.
 
 use domain_lens::model::flow::{
-    Flag, FlagId, FlagKind, FlagLevel, FlagOrigin, FlagTarget, FlowDocument, FlowId,
+    Flag, FlagId, FlagKind, FlagLevel, FlagOrigin, FlagTarget, FlowDocument, FlowId, NodeId,
 };
+use domain_lens::source::RepoPath;
 use serde_json::Value;
 
 use crate::decode::{Item, Surface, TextSource};
 use crate::problem::Problem;
-use crate::safe_text::SafeText;
+use crate::safe_text::AgentText;
 
 #[derive(Debug)]
 pub struct View {
@@ -17,7 +18,7 @@ pub struct View {
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum Block {
-    Text(SafeText),
+    Text(AgentText),
     Notice(Problem),
     /// The flag list. The host puts it first, above anything the agent
     /// composed, so there is exactly one.
@@ -34,15 +35,23 @@ pub enum Flags {
     Unavailable,
 }
 
+/// A flag's identity, for the host's own state. It is never drawn.
+#[derive(Debug)]
+pub struct FlagKey(pub FlagId);
+
+/// Every word of the agent's in a row is an [`AgentText`], each bounded on its
+/// own so that a long one cannot push another out.
 #[derive(Debug)]
 pub struct FlagRow {
-    pub id: FlagId,
+    pub id: FlagKey,
     pub level: FlagLevel,
     pub kind: FlagKind,
     pub origin: FlagOrigin,
-    pub target: SafeText,
-    pub source: Option<SafeText>,
-    pub reason: SafeText,
+    pub node: Option<AgentText>,
+    pub flow: Option<AgentText>,
+    pub file: Option<AgentText>,
+    pub source: Option<AgentText>,
+    pub reason: AgentText,
 }
 
 /// The view of a rejected surface: the reason, and nothing from the surface.
@@ -75,25 +84,25 @@ fn block(item: &Item, data: Option<&Value>) -> Block {
     }
 }
 
-fn text(id: &SafeText, source: &TextSource, data: Option<&Value>) -> Result<SafeText, Problem> {
+fn text(id: &AgentText, source: &TextSource, data: Option<&Value>) -> Result<AgentText, Problem> {
     match source {
-        TextSource::Literal(text) => Ok(SafeText::block(text)),
+        TextSource::Literal(text) => Ok(AgentText::block(text)),
         TextSource::Path(path) => bound(id, path, data),
     }
 }
 
 /// Scalars become text, as the protocol's `DynamicString` rules say. Lists and
 /// objects are refused here although the protocol would print them as JSON.
-fn bound(id: &SafeText, path: &str, data: Option<&Value>) -> Result<SafeText, Problem> {
-    let (id, shown) = (id.clone(), SafeText::name(path));
+fn bound(id: &AgentText, path: &str, data: Option<&Value>) -> Result<AgentText, Problem> {
+    let (id, shown) = (id.clone(), AgentText::name(path));
     if !path.starts_with('/') {
         return Err(Problem::RelativePath { id, path: shown });
     }
     match data.and_then(|data| data.pointer(path)) {
         None | Some(Value::Null) => Err(Problem::BindingMissing { id, path: shown }),
-        Some(Value::String(text)) => Ok(SafeText::block(text)),
-        Some(Value::Bool(value)) => Ok(SafeText::name(&value.to_string())),
-        Some(Value::Number(value)) => Ok(SafeText::name(&value.to_string())),
+        Some(Value::String(text)) => Ok(AgentText::block(text)),
+        Some(Value::Bool(value)) => Ok(AgentText::name(&value.to_string())),
+        Some(Value::Number(value)) => Ok(AgentText::name(&value.to_string())),
         Some(_) => Err(Problem::BindingWrongType { id, path: shown }),
     }
 }
@@ -107,35 +116,28 @@ fn listed(flow: &FlowDocument) -> Flags {
 fn row(flag: &Flag) -> FlagRow {
     let source = flag.source.as_ref().map(|range| {
         let (start, end) = (range.line_start(), range.line_end());
-        let lines = format!(":{start}-{end}");
-        SafeText::path("", range.repo_path().as_str(), &lines)
+        AgentText::path(range.repo_path().as_str(), &format!(":{start}-{end}"))
     });
+    let (flow, node, file) = target(&flag.target);
     FlagRow {
-        id: flag.id.clone(),
+        id: FlagKey(flag.id.clone()),
         level: flag.level,
         kind: flag.kind,
         origin: flag.origin,
-        target: target(&flag.target),
+        node: node.map(|node| AgentText::name(node.as_str())),
+        flow: flow.map(|flow| AgentText::name(flow.as_str())),
+        file: file.map(|file| AgentText::path(file.as_str(), "")),
         source,
-        reason: SafeText::block(flag.reason.as_str()),
+        reason: AgentText::block(flag.reason.as_str()),
     }
 }
 
-fn target(target: &FlagTarget) -> SafeText {
+/// The flow, node and file a flag points at. The flow tells apart one node ID
+/// that occurs in several flows.
+fn target(target: &FlagTarget) -> (Option<&FlowId>, Option<&NodeId>, Option<&RepoPath>) {
     match target {
-        FlagTarget::Node { flow, node } => SafeText::line(&component(node.as_str(), flow.as_ref())),
-        FlagTarget::Path(path) => SafeText::path("file ", path.as_str(), ""),
-        FlagTarget::NodeAndPath { flow, node, path } => {
-            let before = format!("{} in ", component(node.as_str(), flow.as_ref()));
-            SafeText::path(&before, path.as_str(), "")
-        }
-    }
-}
-
-/// The flow tells apart one node ID that occurs in several flows.
-fn component(node: &str, flow: Option<&FlowId>) -> String {
-    match flow {
-        Some(flow) => format!("component {node} (flow {})", flow.as_str()),
-        None => format!("component {node}"),
+        FlagTarget::Node { flow, node } => (flow.as_ref(), Some(node), None),
+        FlagTarget::Path(path) => (None, None, Some(path)),
+        FlagTarget::NodeAndPath { flow, node, path } => (flow.as_ref(), Some(node), Some(path)),
     }
 }

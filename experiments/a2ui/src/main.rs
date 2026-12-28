@@ -53,7 +53,7 @@ fn apply(
         "up" => render::scroll_by(state, view, size, -half),
         "down" => render::scroll_by(state, view, size, half),
         _ => {
-            if let Some(action) = state.input(parse(input)?, view) {
+            if let Some(action) = state.input(parse(input)?, view, size) {
                 state.apply(action);
             }
         }

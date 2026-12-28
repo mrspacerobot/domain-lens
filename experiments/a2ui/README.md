@@ -18,6 +18,7 @@ an interactive terminal; no keys are wired up.
 | `src/decode/` | Checks on agent input: envelope, data model, component tree, catalog |
 | `src/resolve.rs` | Bindings, and the flag list pinned above the layout |
 | `src/render.rs`, `src/host.rs` | Ratatui drawing; selection, scrolling and the local action |
+| `src/safe_text.rs` | Agent text: cleaned, and drawable only with its `┆` mark |
 | `catalog/review.json` | The three-component catalog |
 | `surfaces/`, `captures/` | Hand-written surfaces and what they look like |
 | `spec/` | Published schemas and conformance cases, with source and licence |

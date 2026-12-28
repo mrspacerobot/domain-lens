@@ -1,9 +1,11 @@
-//! Text that is safe to put on a terminal.
+//! Text the agent supplied, safe to put on a terminal and always marked.
 //!
-//! Everything from the agent reaches the screen through [`SafeText`], so a
-//! surface cannot send control or escape sequences or reorder what is shown.
+//! Everything from the agent is held as an [`AgentText`]. It cannot send control
+//! or escape sequences or reorder what is shown, and it has no `Display` and no
+//! way to read it back: [`AgentText::marked`] is the only way to draw it, so a
+//! host sentence cannot take it in and a new field cannot be drawn unmarked.
 
-use std::fmt::{Display, Formatter};
+use crate::wrap::{columns, wrap};
 
 /// Longest text block or flag reason that is shown.
 const MAX_BLOCK: usize = 4000;
@@ -13,12 +15,15 @@ const MAX_NAME: usize = 80;
 const MAX_LINE: usize = 400;
 /// Longest path shown, counted from its end. A Linux file name is at most 255.
 const MAX_PATH: usize = 300;
+/// Stands before agent text on every line that holds any. Host text never
+/// follows it on a line.
+pub const MARK: &str = "┆ ";
 const CUT: &str = "… (cut)";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct SafeText(String);
+pub struct AgentText(String);
 
-impl SafeText {
+impl AgentText {
     /// A paragraph; line breaks are kept.
     pub fn block(text: &str) -> Self {
         Self(clean(text, MAX_BLOCK))
@@ -35,24 +40,33 @@ impl SafeText {
         Self(clean(text, MAX_LINE).replace('\n', " "))
     }
 
-    /// A path between two short host words. A long path loses its start, never
-    /// the file name or what follows it.
-    pub fn path(before: &str, path: &str, after: &str) -> Self {
+    /// A path, with what follows it. A long path loses its start, never the
+    /// file name or `after`.
+    pub fn path(path: &str, after: &str) -> Self {
         let cut = path.chars().count().saturating_sub(MAX_PATH);
         let mark = if cut > 0 { "…" } else { "" };
         let tail: String = path.chars().skip(cut).collect();
-        let shown = format!("{before}{mark}{tail}{after}");
+        let shown = format!("{mark}{tail}{after}");
         Self(clean(&shown, MAX_BLOCK).replace('\n', " "))
     }
 
-    pub fn as_str(&self) -> &str {
-        &self.0
-    }
-}
-
-impl Display for SafeText {
-    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        f.write_str(&self.0)
+    /// The text as screen lines of `width` columns. The first starts with
+    /// `label`, the rest with as much space, and every one then has [`MARK`].
+    /// A label of a notice, starting with `!`, keeps the `!` on every line.
+    pub fn marked(&self, label: &str, width: usize) -> Vec<String> {
+        let indent = columns(label);
+        let hang = match label.starts_with('!') {
+            true => format!("!{:1$}", "", indent.saturating_sub(1)),
+            false => " ".repeat(indent),
+        };
+        let room = width.saturating_sub(indent + columns(MARK));
+        let lines = wrap(&self.0, room).into_iter().enumerate();
+        lines
+            .map(|(at, line)| match at {
+                0 => format!("{label}{MARK}{line}"),
+                _ => format!("{hang}{MARK}{line}"),
+            })
+            .collect()
     }
 }
 

@@ -30,10 +30,10 @@ fn say(error: impl std::fmt::Display) -> String {
 
 fn own(json: &str, _: &Value) -> Outcome {
     use a2ui_prototype::{decode, resolve};
-    let surface = decode::decode(json).map_err(say)?;
+    let surface = decode::decode(json).map_err(|problem| format!("{problem:?}"))?;
     let view = resolve::resolve(&surface);
     let notices = view.blocks.iter().filter_map(|block| match block {
-        resolve::Block::Notice(problem) => Some(problem.to_string()),
+        resolve::Block::Notice(problem) => Some(format!("{problem:?}")),
         _ => None,
     });
     match notices.collect::<Vec<_>>().first() {

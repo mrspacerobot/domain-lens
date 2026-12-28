@@ -3,7 +3,7 @@
 use serde_json::{Map, Value};
 
 use crate::problem::Problem;
-use crate::safe_text::SafeText;
+use crate::safe_text::AgentText;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum TextSource {
@@ -11,7 +11,7 @@ pub enum TextSource {
     Path(String),
 }
 
-pub fn text_source(id: &SafeText, value: &Value) -> Result<TextSource, Problem> {
+pub fn text_source(id: &AgentText, value: &Value) -> Result<TextSource, Problem> {
     match value {
         Value::String(text) => Ok(TextSource::Literal(text.clone())),
         Value::Object(object) => path(id, object).map(TextSource::Path),
@@ -20,7 +20,7 @@ pub fn text_source(id: &SafeText, value: &Value) -> Result<TextSource, Problem> 
 }
 
 /// Reads `{"@path": "..."}` and names why anything else is not one.
-pub fn path(id: &SafeText, object: &Map<String, Value>) -> Result<String, Problem> {
+pub fn path(id: &AgentText, object: &Map<String, Value>) -> Result<String, Problem> {
     let id_ = || id.clone();
     if object.contains_key("@call") {
         return Err(Problem::FunctionsUnsupported { id: id_() });
@@ -29,7 +29,7 @@ pub fn path(id: &SafeText, object: &Map<String, Value>) -> Result<String, Proble
         .keys()
         .find(|key| is_reserved(key) && *key != "@path")
     {
-        let key = SafeText::name(key);
+        let key = AgentText::name(key);
         return Err(Problem::ReservedKey { id: id_(), key });
     }
     match (object.len(), object.get("@path")) {
@@ -50,7 +50,7 @@ pub fn is_reserved(key: &str) -> bool {
     key.starts_with('@') && !key.starts_with("@@")
 }
 
-fn wrong(id: &SafeText) -> Problem {
+fn wrong(id: &AgentText) -> Problem {
     Problem::WrongProperty {
         id: id.clone(),
         name: "text",
