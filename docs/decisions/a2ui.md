@@ -18,6 +18,12 @@ resolves bindings. Domain Lens keeps the gate in front of it (size,
 review, safe text and all drawing. An invalid layout then falls back to the
 default review as a whole, as SPEC section 6 asks.
 
+**Confirm the direction now and the version later.** `a2ui-rs` 0.6.0 was
+published on 2026-12-28, after 0.5.0 had been tried here, and it was not tried.
+DL-39 is the first issue that needs the library. When it starts, run
+`experiments/a2ui/probes/libraries` against the newest `a2ui-rs` and
+`a2ui-runtime`, and pin the version that passes then.
+
 This replaces the earlier proposal to write the protocol checks ourselves,
 which was made before these libraries had been read. The prototype in
 `experiments/a2ui` still uses its own checks; the library was tried through
@@ -41,8 +47,8 @@ The facts that decide it:
 
 ## Weaknesses of this recommendation
 
-- **A young library with little use.** First release 2026-11-25, nine releases
-  in under four weeks, minor versions with breaking changes, two contributors,
+- **A young library with little use.** First release 2026-11-25, ten releases
+  in under five weeks, minor versions with breaking changes, two contributors,
   one owner on crates.io, one GitHub star. It could stop or turn elsewhere.
 - **Rust 1.97.** The root package declares 1.85 and Ratatui needs 1.88.
 - **67 more crates** in the normal dependency tree (ours has 46), most of them
@@ -79,7 +85,8 @@ cycle and a missing child.
 
 ### The other 1.0 libraries
 
-All are the newest release on 2026-12-28. "Schemas" is the date of the
+All were the newest release when tried on 2026-12-28; `a2ui-rs` 0.6.0 followed
+later that day. "Schemas" is the date of the
 upstream revision their wire schemas match. Upstream changed them on 10
 November (breaking: component envelope keys gained `@`), 15 and 18 December.
 Every one reads `@path`, loads our catalog, and rejects versions 0.9 and 7.0,
@@ -87,7 +94,7 @@ an unknown component, a duplicate ID and both cycles.
 
 | Library | Schemas | Verdict and evidence | Crates added; licence; Rust; releases |
 |---|---|---|---|
-| `a2ui-rs` 0.5.0 | 18 Dec (current) | Recommended | 67; Apache-2.0; 1.97; 9 since 25 Nov |
+| `a2ui-rs` 0.5.0 | 18 Dec (current) | Recommended | 67; Apache-2.0; 1.97; 9 since 25 Nov, before 0.6.0 |
 | `a2ui-runtime` 0.5.2 | **9 Nov** | Out for now: rejects `@accessibility` and a per-component `@catalogId`, accepts the old bare keys. Otherwise the best: every hostile case, a 100,000-node limit, escaped messages | 48; MIT or Apache-2.0; 1.88; 7 since 14 Nov |
 | `rho-a2ui` 0.3.0 | 10 Nov | Behind. Accepted 4^20 shared children; the host would walk and bound the tree. Clear, escaped messages | 41; MIT and Apache-2.0; 1.92; 4 since 16 Nov |
 | `a2ui-engine` 0.1.0 | 10 Nov | Out: accepts draft `v1.0` and depth 51; no result in 20 s on 4^20 | 9; Apache-2.0; 1.85; one, 15 Dec |
