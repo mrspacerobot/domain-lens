@@ -224,6 +224,15 @@ const CASES: &[Case] = &[
         },
     },
     Case {
+        name: "an encoding that does not survive the round trip",
+        files: &[("a", "a\n")],
+        prepare: |repo| {
+            repo.git(&["config", "core.checkRoundtripEncoding", "SHIFT-JIS"]);
+            repo.write(".gitattributes", b"u working-tree-encoding=SHIFT-JIS\n");
+            repo.write("u", &[0x87, 0x90, b'\n']);
+        },
+    },
+    Case {
         name: "a clean filter",
         files: &[("a.up", "a\n")],
         prepare: |repo| {
