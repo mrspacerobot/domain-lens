@@ -2,6 +2,7 @@
 
 mod command;
 mod context;
+mod head;
 
 pub use command::{DiffCommand, Git, GitError, GitOutput, REMOVED_VARIABLES};
 pub use context::{

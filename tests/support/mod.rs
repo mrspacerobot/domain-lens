@@ -5,8 +5,9 @@
 
 use std::ffi::OsStr;
 use std::fs;
+use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicU32, Ordering};
 
 use domain_lens::git::{Git, REMOVED_VARIABLES};
@@ -91,4 +92,24 @@ pub fn commit(dir: &Path, file: &str, content: &str) -> String {
     git(dir, &["add", "--", file]);
     git(dir, &["commit", "--quiet", "--message", file]);
     git(dir, &["rev-parse", "HEAD"])
+}
+
+/// A stand-in for `git` that runs the real one and then `after`, a shell script
+/// that sees the arguments and may act on the fixture between two commands.
+pub fn wrapper(dir: &Path, after: &str) -> PathBuf {
+    let path = dir.join("git-wrapper");
+    let script = format!("#!/bin/sh\ngit \"$@\"\nstatus=$?\n{after}\nexit $status\n");
+    // Written by a child: a file this process still holds open for writing,
+    // possibly in another test's fork, cannot be executed.
+    let mut writer = Command::new("sh")
+        .args(["-c", "cat > \"$1\" && chmod 755 \"$1\"", "sh"])
+        .arg(&path)
+        .stdin(Stdio::piped())
+        .spawn()
+        .expect("sh starts");
+    let mut input = writer.stdin.take().expect("stdin is piped");
+    input.write_all(script.as_bytes()).expect("script is sent");
+    drop(input);
+    assert!(writer.wait().expect("sh finishes").success());
+    path
 }

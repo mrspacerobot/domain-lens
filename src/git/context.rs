@@ -5,6 +5,7 @@ use std::ffi::OsString;
 use std::fmt::{Display, Formatter};
 use std::path::PathBuf;
 
+use super::head::settled_head;
 use super::{Git, GitError, GitOutput};
 use crate::model::review::{
     BranchName, BranchState, CommitId, NativeDir, Repository, TargetRef, Worktree,
@@ -36,6 +37,8 @@ pub enum ContextError {
     UnbornHead {
         branch: String,
     },
+    /// The branch or `HEAD` changed every time it was read.
+    HeadMoving,
     InvalidTarget {
         target: String,
         problem: TargetProblem,
@@ -69,8 +72,7 @@ pub fn discover(git: &Git) -> Result<Workspace, ContextError> {
         common_dir: directory(git, "Git directory", "--git-common-dir")?,
     };
     let root = directory(git, "worktree path", "--show-toplevel")?;
-    let branch = branch(git)?;
-    let head = head(git, &branch)?;
+    let (branch, head) = settled_head(git)?;
     Ok(Workspace {
         repository,
         worktree: Worktree { root, branch },
@@ -163,23 +165,46 @@ fn check_is_worktree(git: &Git) -> Result<(), ContextError> {
 
 /// Asks Git for one directory and resolves symlinks in it.
 fn directory(git: &Git, what: &'static str, option: &str) -> Result<NativeDir, ContextError> {
-    let arguments = ["rev-parse", "--path-format=absolute", option];
-    let output = git.run(&arguments)?.into_success()?;
-    let path = PathBuf::from(os_string(line(&output.stdout)));
+    let path = directory_path(git, option)?;
     let canonical = path
         .canonicalize()
         .map_err(|source| GitError::Directory { dir: path, source })?;
     let text = utf8(what, canonical.into_os_string())?;
-    NativeDir::new(text).map_err(|_| unexpected(what, &output.stdout))
+    NativeDir::new(text.clone()).map_err(|_| unexpected(what, text.as_bytes()))
 }
 
-fn branch(git: &Git) -> Result<BranchState, ContextError> {
+/// One of the directories `git rev-parse` names, in the host's own bytes.
+pub(super) fn directory_path(git: &Git, option: &str) -> Result<PathBuf, ContextError> {
+    let arguments = ["rev-parse", "--path-format=absolute", option];
+    let output = git.run(&arguments)?.into_success()?;
+    Ok(PathBuf::from(os_string(line(&output.stdout))))
+}
+
+/// Reads which branch is checked out and then that branch's commit.
+pub(super) fn read_head(git: &Git) -> Result<(BranchState, CommitId), ContextError> {
     let output = git.run(&["symbolic-ref", "--quiet", "HEAD"])?;
     match output.status.code() {
-        Some(0) => named_branch(line(&output.stdout)),
-        Some(1) => Ok(BranchState::Detached {}),
+        Some(0) => branch_head(git, line(&output.stdout)),
+        Some(1) => Ok((BranchState::Detached {}, detached_head(git)?)),
         _ => Err(output.into_error().into()),
     }
+}
+
+/// Resolved through the full ref, so a later switch cannot change the answer.
+fn branch_head(git: &Git, reference: &[u8]) -> Result<(BranchState, CommitId), ContextError> {
+    let branch = named_branch(reference)?;
+    let output = verify_commit(git, &String::from_utf8_lossy(reference))?;
+    match &branch {
+        BranchState::Named { name } if !output.status.success() => Err(ContextError::UnbornHead {
+            branch: name.as_str().to_owned(),
+        }),
+        _ => Ok((branch, commit_id(&output.into_success()?.stdout)?)),
+    }
+}
+
+fn detached_head(git: &Git) -> Result<CommitId, ContextError> {
+    let output = verify_commit(git, "HEAD")?.into_success()?;
+    commit_id(&output.stdout)
 }
 
 fn named_branch(reference: &[u8]) -> Result<BranchState, ContextError> {
@@ -187,16 +212,6 @@ fn named_branch(reference: &[u8]) -> Result<BranchState, ContextError> {
     let name = utf8("branch name", os_string(short))?;
     let name = BranchName::new(name).map_err(|_| unexpected("branch name", reference))?;
     Ok(BranchState::Named { name })
-}
-
-fn head(git: &Git, branch: &BranchState) -> Result<CommitId, ContextError> {
-    let output = verify_commit(git, "HEAD")?;
-    match branch {
-        BranchState::Named { name } if !output.status.success() => Err(ContextError::UnbornHead {
-            branch: name.as_str().to_owned(),
-        }),
-        _ => commit_id(&output.into_success()?.stdout),
-    }
 }
 
 fn single_base(stdout: &[u8], target: &TargetRef) -> Result<CommitId, ContextError> {
@@ -222,7 +237,7 @@ fn is_shallow(git: &Git) -> Result<bool, ContextError> {
 }
 
 /// Removes only the newline Git adds, since a path can end in whitespace.
-fn line(stdout: &[u8]) -> &[u8] {
+pub(super) fn line(stdout: &[u8]) -> &[u8] {
     stdout.strip_suffix(b"\n").unwrap_or(stdout)
 }
 
@@ -315,6 +330,10 @@ impl Display for ContextError {
                 }
                 write!(f, "\nchoose one of these commits as the target")
             }
+            Self::HeadMoving => write!(
+                f,
+                "HEAD or its branch kept changing while it was read; try again"
+            ),
             Self::UnexpectedOutput { what, found } => {
                 write!(f, "unexpected {what} from Git: {found:?}")
             }
