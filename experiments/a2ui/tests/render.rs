@@ -97,7 +97,7 @@ fn bindings_that_resolve_to_nothing_or_a_list_say_so() {
     assert!(bound("/facts/changes").contains("Nothing is at"));
     assert!(bound("/flags").contains("holds a list or object"));
     assert!(bound("flags").contains("is not absolute"));
-    assert!(bound("/schema_version").contains("┆ 2"));
+    assert!(bound("/schema_version").contains("┆ 1"));
 }
 
 #[test]

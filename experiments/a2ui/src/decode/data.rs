@@ -1,4 +1,4 @@
-//! The data model: a version-2 flow document, and never `/facts`.
+//! The data model: a flow document, and never `/facts`.
 
 use std::collections::{BTreeMap, HashSet};
 

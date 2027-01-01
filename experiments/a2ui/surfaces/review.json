@@ -10,7 +10,7 @@
       { "id": "outro", "component": "Text", "text": { "@path": "/flows/0/label" } }
     ],
     "dataModel": {
-      "schema_version": 2,
+      "schema_version": 1,
       "generation_context": "context-issued-by-domain-lens",
       "flags": [
         {

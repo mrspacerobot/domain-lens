@@ -212,14 +212,14 @@ fn flags_are_listed_once() {
 fn unusable_flag_data_is_never_shown_as_no_flags() {
     let mut duplicate = surface();
     duplicate["createSurface"]["dataModel"]["flags"][1]["id"] = json!("snowfall-unit");
-    let mut old = surface();
-    old["createSurface"]["dataModel"]["schema_version"] = json!(1);
+    let mut newer = surface();
+    newer["createSurface"]["dataModel"]["schema_version"] = json!(2);
     let mut absent = surface();
     absent["createSurface"]
         .as_object_mut()
         .expect("object")
         .remove("dataModel");
-    for message in [duplicate, old, absent] {
+    for message in [duplicate, newer, absent] {
         let shown = shown(&message);
         assert!(shown.contains("flags unavailable"), "{shown}");
         assert!(

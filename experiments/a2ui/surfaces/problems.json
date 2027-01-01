@@ -35,7 +35,7 @@
       }
     ],
     "dataModel": {
-      "schema_version": 2,
+      "schema_version": 1,
       "generation_context": "context-issued-by-domain-lens",
       "flags": [
         {
