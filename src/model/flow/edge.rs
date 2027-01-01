@@ -16,8 +16,6 @@ pub struct Edge {
     pub inputs: Option<Vec<TypedInput>>,
     pub output: Option<Output>,
     pub support: Support,
-    /// Free text carried over from version 1. It is never read as a type.
-    pub data: Option<String>,
 }
 
 /// Direction is always `from` to `to`; the kind says what travels that way.
@@ -162,8 +160,6 @@ struct EdgeWire {
     confidence: Confidence,
     #[serde(default, deserialize_with = "null_as_empty")]
     evidence: Vec<SourceCodeRange>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    data: Option<String>,
 }
 
 impl TryFrom<EdgeWire> for Edge {
@@ -178,7 +174,6 @@ impl TryFrom<EdgeWire> for Edge {
             interface: wire.interface,
             inputs: wire.inputs,
             output: wire.output,
-            data: wire.data,
         })
     }
 }
@@ -194,7 +189,6 @@ impl From<Edge> for EdgeWire {
             interface: edge.interface,
             inputs: edge.inputs,
             output: edge.output,
-            data: edge.data,
         }
     }
 }

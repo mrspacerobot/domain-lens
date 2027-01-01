@@ -45,7 +45,7 @@ Use one Rust package. Introduce a library target when shared contracts need inte
 | `editor/` | Current-source edits, undo/redo, projection, input and syntax display | Serializing display rows, selecting the review base |
 | `review/` | Session, selection, guarded transitions, combining inventory/buffers/flows | Parsing language syntax, terminal escape details |
 | `analysis/` | Verified snapshots, language extraction, bounded scope, reuse | Invented domain explanations, inferred results presented as resolved |
-| `flow/` | Pure decoding/compatibility and context-aware validation | Trusting agent-supplied project identity |
+| `flow/` | Context-aware validation of decoded flows | Trusting agent-supplied project identity |
 | `cache/` | Accepted revisions, locks/leases, recovery, bounded cleanup | Source deletion or user-settings edits |
 | `ui/`, `cli/` | Input/output adapters invoking the above operations | Duplicating domain decisions inside rendering/argument handlers |
 
