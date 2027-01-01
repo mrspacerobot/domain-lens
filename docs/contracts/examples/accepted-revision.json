@@ -106,7 +106,7 @@
   },
   "accepted_at_unix_seconds": 1798416000,
   "flow": {
-    "schema_version": 2,
+    "schema_version": 1,
     "generation_context": "fixture-context-001",
     "flags": [
       {

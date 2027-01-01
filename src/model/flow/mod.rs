@@ -1,4 +1,4 @@
-//! Flow document, schema version 2: the `dataModel` an A2UI surface carries.
+//! Flow document, schema version 1: the `dataModel` an A2UI surface carries.
 //!
 //! This is the one agent-supplied family. It rejects unknown fields, so a
 //! payload cannot write `facts` or claim tool-owned identity.

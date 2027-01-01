@@ -212,7 +212,7 @@
     "fixtures/contracts/other/settings.toml"
   ],
   "flow": {
-    "schema_version": 2,
+    "schema_version": 1,
     "generation_context": "fixture-context-001",
     "flags": [],
     "flows": [
