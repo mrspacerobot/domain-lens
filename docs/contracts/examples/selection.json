@@ -1,0 +1,10 @@
+{
+  "schema_version": 1,
+  "repository": { "common_dir": "/fixture/domain-lens/.git" },
+  "worktree": {
+    "root": "/fixture/domain-lens",
+    "branch": { "kind": "named", "name": "feature/example-review" }
+  },
+  "selected_target": "main",
+  "resolved_baseline": "0123456789abcdef0123456789abcdef01234567"
+}
