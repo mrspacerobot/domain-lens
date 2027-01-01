@@ -11,7 +11,7 @@ Starting revision: `7e6b7b1` on `issue-2-contracts`, clean tree. A later merge (
 | ReviewContext, snapshot references, file states, source facts, flow nodes/edges, coverage diagnostics, confidence, accepted revisions | `src/model/review/`, `src/model/facts/`, `src/model/flow/`, `src/model/revision.rs`; examples in `docs/contracts/examples/`; `tests/review_contract.rs`, `facts_contract.rs`, `flow_contract.rs`, `revision_contract.rs` |
 | Systems, node-to-system reference, flags with origin, A2UI data model | `System`, `Node.system`, `Flag`, `FlowDocument` in `src/model/flow/`; `spec_data_model_decodes_as_written` decodes the `dataModel` taken from `SPEC.md` itself; contract docs, "Flow document" |
 | Coordinates and newlines, symbol identity, unknown types, external nodes, syntactic versus resolved calls | Contract docs, "Coordinates, newlines and paths", "Source facts", "Symbol identity", "Flow document"; `TypeFact`, `TypeText`, `NodeLocation`, `CallSite`/`ResolvedCall`; tests for each |
-| Demo flow in the version 2 format; freshness remains unknown | `example-flow.json`; `the_demo_flow_matches_its_source` in `tests/flow_contract.rs` checks its node and edge counts and every source range |
+| Demo flow in the flow format; freshness remains unknown | `example-flow.json`; `the_demo_flow_matches_its_source` in `tests/flow_contract.rs` checks its node and edge counts and every source range |
 | Rust and Java fixtures with expected facts, mixed-language scenario, no Python analyzer claim | `fixtures/contracts/` (`rust/`, `java/`, `other/`, `scenario.json`); `tests/fixtures.rs`; contract docs state the Python demo is not evidence |
 
 Validation items: each family has a semantic round-trip test, and tests reject unsupported versions, missing required fields, unknown enum values and unknown fields.
@@ -49,9 +49,9 @@ A code review of the first version led to these changes, each with a test:
 
 Codex's review of the pull request found one more: `impl` blocks that share a source line were rejected although Rust allows them. They are accepted now (`implementation_blocks_can_share_a_line_but_not_overlap`). The checks were run again after that change: 85 tests pass.
 
-No version number changed: nothing has been released.
+These fixes changed no version number: nothing has been released.
 
-Later, the adapter for the unreleased version 1 flow was removed, together with the edge's free-text `data` field. `example-flow.json` is now a version 2 document. Formatting, Clippy and 81 tests passed after that change on macOS with Rust 1.99.1.
+Later, the adapter for the demo file's original shape was removed, together with the edge's free-text `data` field. `example-flow.json` now uses the flow format, which is numbered version 1 because nothing was released before it. Formatting, Clippy and 81 tests passed after that change on macOS with Rust 1.99.1.
 
 ## Manual fixture review
 

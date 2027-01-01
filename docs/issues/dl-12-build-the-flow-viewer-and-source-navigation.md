@@ -30,7 +30,7 @@ Likely areas: src/ui/flow.rs, src/ui/layout.rs, src/review/selection.rs. These p
 
 ## Validation and evidence
 
-- Run with explicit v2 flow fixtures and select multiple symbols in one file.
+- Run with explicit flow fixtures and select multiple symbols in one file.
 - Perform basic wide/narrow keyboard and mouse passes; record target-terminal gaps for later hardening.
 - Report the tested commit/working-tree state, commands, observed results, and acceptance evidence. Clearly identify checks not run.
 
