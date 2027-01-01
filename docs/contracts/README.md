@@ -83,7 +83,9 @@ One `FileState` keeps four representations: `base`, `head`, `index`, `worktree`.
 
 - `base`, `head`, `worktree`: `{"state":"absent"}`, `{"state":"present","file":…}` or `{"state":"unreadable","path":…,"reason":…}`.
 - `index`: the same three, or `{"state":"conflicted","ancestor","ours","theirs"}`, each of which is one of the three above. At least one side of a conflict exists.
-- A `file` is `{ "path", "content_id", "mode", "content" }`. `mode` is `regular`, `executable`, `symlink` or `submodule`; `content` is `text`, `binary` or `unsupported_encoding`. Equal `content_id` means equal bytes, so a producer must use one ID scheme for all four.
+- A `file` is `{ "path", "content_id", "mode", "content" }`. `mode` is `regular`, `executable`, `symlink` or `submodule`; `content` is `text`, `binary`, `unsupported_encoding` or `not_examined`. The last claims nothing: it is used for a submodule, which has no content of its own, and for content too large to look at. A producer must use one ID scheme for all four.
+- `content_id` identifies content **as Git stores it**. For a `base`, `head` or `index` file it is the object ID. For a `worktree` file it is the ID of the bytes Git would store, after line ending conversion and configured clean filters, so equal IDs do not mean equal bytes on disk. `content` describes the bytes that were read: on disk for `worktree`, the stored object otherwise. A submodule or nested repository has its checked-out commit, followed by `-dirty` when its own files have changes.
+- The inventory does not examine content over 8 MiB.
 - An unreadable file exists but its content could not be read. It has no `content_id`, mode or content kind, and a non-blank reason. Nothing can be concluded about whether it changed.
 - The file exists in at least one representation.
 
@@ -92,10 +94,10 @@ One `FileState` keeps four representations: `base`, `head`, `index`, `worktree`.
 | Staged plus unstaged | `index` differs from `head`, and `worktree` differs from `index`. |
 | Changes cancel out | `worktree` equals `base` while `head` or `index` differs. |
 | Deletion | Present in `base`, absent in `worktree`. |
-| Rename | The representations carry different `path` values. |
+| Rename | The representations carry different `path` values. A path can be the base path of one entry and the current path of another, such as a new file at the old path of a renamed one, so looking a path up can find two entries. |
 | Conflict | `index` is `conflicted`. |
 | Cannot be read | That representation is `unreadable`. |
-| Untracked | `index` absent and `worktree` present or unreadable. |
+| Untracked | `index` absent and `worktree` present or unreadable. An intent-to-add entry reads this way, since nothing of it is staged. |
 
 A path is `{"kind":"portable","path":…}` or `{"kind":"unrepresentable","display","raw_hex","reason"}` with reason `not_utf8` or `not_portable`. The reason must agree with the bytes: `not_utf8` bytes are not valid UTF-8, and `not_portable` bytes are UTF-8 that is not a portable path. `InventoryPath::from_bytes` picks the case from Git's bytes. An unrepresentable path stays in the inventory but cannot be linked from a flow or flag. `display` is lossy and must never be used to open a file; `raw_hex` holds Git's bytes.
 

@@ -6,9 +6,9 @@
 
 use std::ffi::{OsStr, OsString};
 use std::fmt::{Display, Formatter};
-use std::io::ErrorKind;
+use std::io::{ErrorKind, Write};
 use std::path::{Path, PathBuf};
-use std::process::{Command, ExitStatus, Output};
+use std::process::{Command, ExitStatus, Output, Stdio};
 
 /// Options every command starts with.
 ///
@@ -191,17 +191,20 @@ impl Git {
 
     /// Runs a subcommand that does not compare content.
     pub fn run<S: AsRef<OsStr>>(&self, arguments: &[S]) -> Result<GitOutput, GitError> {
-        let first = arguments.first().map(AsRef::as_ref);
-        let diff = DiffCommand::ALL
-            .into_iter()
-            .find(|diff| first == Some(OsStr::new(diff.name())));
-        if let Some(diff) = diff {
-            return Err(GitError::UseRunDiff {
-                command: diff.name(),
-            });
-        }
-        let arguments: Vec<&OsStr> = arguments.iter().map(AsRef::as_ref).collect();
+        let arguments = not_a_comparison(arguments)?;
         self.spawn(&arguments)
+    }
+
+    /// Like [`Git::run`], with `input` as the command's standard input.
+    pub fn run_with_input<S: AsRef<OsStr>>(
+        &self,
+        arguments: &[S],
+        input: &[u8],
+    ) -> Result<GitOutput, GitError> {
+        let arguments = not_a_comparison(arguments)?;
+        self.check_dir()?;
+        let output = feed(self.command(&arguments), input).map_err(|e| self.spawn_error(e))?;
+        Ok(self.wrap(&arguments, output))
     }
 
     /// Runs a comparison with external diff and textconv helpers disabled.
@@ -274,6 +277,41 @@ impl Git {
             dir: self.dir.clone(),
         }
     }
+}
+
+fn not_a_comparison<S: AsRef<OsStr>>(arguments: &[S]) -> Result<Vec<&OsStr>, GitError> {
+    let first = arguments.first().map(AsRef::as_ref);
+    let diff = DiffCommand::ALL
+        .into_iter()
+        .find(|diff| first == Some(OsStr::new(diff.name())));
+    match diff {
+        Some(diff) => Err(GitError::UseRunDiff {
+            command: diff.name(),
+        }),
+        None => Ok(arguments.iter().map(AsRef::as_ref).collect()),
+    }
+}
+
+/// Writes on a second thread while the output is read, so that neither side
+/// waits for the other with a full pipe.
+fn feed(mut command: Command, input: &[u8]) -> std::io::Result<Output> {
+    let mut child = command
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()?;
+    let mut stdin = child.stdin.take().expect("stdin was requested");
+    let (written, output) = std::thread::scope(|scope| {
+        let writer = scope.spawn(move || stdin.write_all(input));
+        let output = child.wait_with_output();
+        (writer.join().expect("writing does not panic"), output)
+    });
+    let output = output?;
+    // A command that fails early closes its input; its status says why.
+    if output.status.success() {
+        written?;
+    }
+    Ok(output)
 }
 
 impl GitOutput {

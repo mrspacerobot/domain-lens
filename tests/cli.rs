@@ -1,8 +1,9 @@
 mod support;
 
 use std::fs;
+use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Output};
+use std::process::{Command, Output, Stdio};
 
 use support::{TempDir, commit, git, init, isolate};
 
@@ -89,6 +90,29 @@ fn failure(output: &Output) -> String {
     assert_eq!(output.status.code(), Some(1));
     assert!(output.stdout.is_empty());
     String::from_utf8_lossy(&output.stderr).into_owned()
+}
+
+#[test]
+fn an_empty_inventory_warns_when_untracked_paths_could_not_be_inspected() {
+    let fixture = Fixture::new();
+    let arguments = ["--target", "HEAD"];
+    let checked = stdout(&fixture.run(&arguments));
+    assert!(checked.contains("the working tree match the base"));
+
+    let untracked = fixture.repo.join("unreadable");
+    fs::create_dir(&untracked).unwrap();
+    fs::write(untracked.join("untracked.txt"), b"content").unwrap();
+    fs::set_permissions(&untracked, fs::Permissions::from_mode(0o000)).unwrap();
+    let output = fixture.run(&arguments);
+    fs::set_permissions(&untracked, fs::Permissions::from_mode(0o700)).unwrap();
+
+    let text = stdout(&output);
+    assert!(
+        text.contains("no changes found in inspected paths. The scan was incomplete."),
+        "{text}"
+    );
+    assert!(text.contains("untracked files may be missing"), "{text}");
+    assert!(!text.contains("the working tree match the base"), "{text}");
 }
 
 #[test]
@@ -261,5 +285,130 @@ fn errors_escape_them_too() {
         &["--target", "no\u{202e}\u{200b}ref"],
     ] {
         assert_escaped(&failure(&fixture.run(arguments)));
+    }
+}
+
+#[test]
+fn a_branch_without_changes_says_so() {
+    let fixture = Fixture::new();
+    git(&fixture.repo, &["rm", "--quiet", "f.txt"]);
+    git(&fixture.repo, &["commit", "--quiet", "--message", "undo"]);
+
+    let output = stdout(&fixture.run(&["--target", "main"]));
+
+    let expected = "Changes:    none; HEAD, the index and the working tree match the base\n";
+    assert!(output.ends_with(expected), "{output}");
+}
+
+#[test]
+fn one_change_is_listed_below_the_review() {
+    let fixture = Fixture::new();
+
+    let output = stdout(&fixture.run(&["--target", "main"]));
+
+    let expected = "Changes:    1 file\n  f.txt  [added, committed]\n";
+    assert!(output.ends_with(expected), "{output}");
+}
+
+#[test]
+fn each_change_has_a_line_with_its_labels_and_explanation() {
+    let fixture = Fixture::new();
+    git(&fixture.repo, &["mv", "f.txt", "g.txt"]);
+    fs::write(fixture.repo.join("a.txt"), "edited").unwrap();
+    git(&fixture.repo, &["add", "a.txt"]);
+    fs::write(fixture.repo.join("a.txt"), "a").unwrap();
+    fs::write(fixture.repo.join("new\u{1b}[31m\nfile"), "n").unwrap();
+
+    let output = stdout(&fixture.run(&["--target", "main"]));
+
+    // `f.txt` is new on the branch, so under its new name it is an addition to
+    // the base.
+    let expected = "Changes:    3 files\n  \
+        a.txt  [staged, unstaged]\n      \
+        No net change: the working tree matches the base, but the index does not.\n  \
+        g.txt  [added, committed, staged]\n  \
+        new\\u{1b}[31m\\nfile  [added, untracked]\n";
+    assert!(output.ends_with(expected), "{output}");
+}
+
+#[test]
+fn a_renamed_file_shows_both_names() {
+    let fixture = Fixture::new();
+    git(&fixture.repo, &["mv", "a.txt", "b.txt"]);
+
+    let output = stdout(&fixture.run(&["--target", "main"]));
+
+    assert!(
+        output.contains("  a.txt -> b.txt  [renamed, staged]\n"),
+        "{output}"
+    );
+}
+
+#[test]
+fn a_new_file_at_the_old_path_of_a_renamed_one_has_its_own_line() {
+    let fixture = Fixture::new();
+    git(&fixture.repo, &["mv", "a.txt", "b.txt"]);
+    git(&fixture.repo, &["commit", "--quiet", "--message", "rename"]);
+    fs::write(fixture.repo.join("a.txt"), "something else").unwrap();
+
+    let output = stdout(&fixture.run(&["--target", "main"]));
+
+    let expected = "  a.txt  [added, untracked]\n  a.txt -> b.txt  [renamed, committed]\n";
+    assert!(output.contains(expected), "{output}");
+}
+
+#[test]
+fn a_comparison_that_cannot_be_made_is_reported_as_unknown() {
+    let fixture = Fixture::new();
+    fs::write(fixture.repo.join("a.txt"), "staged").unwrap();
+    git(&fixture.repo, &["add", "a.txt"]);
+    fs::write(fixture.repo.join("a.txt"), "a").unwrap();
+    let blob = git(&fixture.repo, &["rev-parse", ":a.txt"]);
+    let (folder, file) = blob.split_at(2);
+    fs::remove_file(fixture.repo.join(".git/objects").join(folder).join(file)).unwrap();
+
+    let output = stdout(&fixture.run(&["--target", "main"]));
+
+    let expected = "  a.txt  [unreadable]\n      \
+        Net change unknown: a version needed to compare could not be read.\n";
+    assert!(output.contains(expected), "{output}");
+}
+
+/// The write end of a pipe whose reader is gone.
+fn closed_pipe() -> Stdio {
+    let mut reader = Command::new("true")
+        .stdin(Stdio::piped())
+        .spawn()
+        .expect("true starts");
+    let pipe = reader.stdin.take().expect("stdin is piped");
+    reader.wait().expect("true finishes");
+    Stdio::from(pipe)
+}
+
+#[test]
+fn a_closed_pipe_ends_the_command_quietly() {
+    let fixture = Fixture::new();
+    for arguments in [&["--target", "main"][..], &["--help"], &["--version"]] {
+        let mut command = fixture.command(&fixture.repo, arguments);
+        let output = command.stdout(closed_pipe()).output().unwrap();
+
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(output.status.success(), "{arguments:?}: {stderr}");
+        assert_eq!(stderr, "", "{arguments:?}");
+    }
+}
+
+#[test]
+#[cfg_attr(target_os = "macos", ignore = "macOS has no /dev/full")]
+fn output_that_cannot_be_written_is_reported() {
+    let fixture = Fixture::new();
+    for arguments in [&["--target", "main"][..], &["--help"]] {
+        let full = fs::File::options().write(true).open("/dev/full").unwrap();
+        let mut command = fixture.command(&fixture.repo, arguments);
+        let output = command.stdout(full).output().unwrap();
+
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert_eq!(output.status.code(), Some(1), "{stderr}");
+        assert!(stderr.starts_with("error: cannot write"), "{stderr}");
     }
 }

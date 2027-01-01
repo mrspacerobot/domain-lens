@@ -155,6 +155,16 @@ fn deletion_rename_conflict_and_untracked_are_representable() {
     assert!(!states[0].is_untracked());
 }
 
+/// A submodule, and a file too large to look at, are not claimed to be text or
+/// binary.
+#[test]
+fn content_that_was_not_examined_is_representable() {
+    let states = file_states();
+    let submodule = states.last().unwrap().worktree().file().unwrap();
+
+    assert_eq!(submodule.content, ContentKind::NotExamined);
+}
+
 #[test]
 fn unrepresentable_path_stays_listed_but_not_linkable() {
     let states = file_states();

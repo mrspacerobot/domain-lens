@@ -7,10 +7,13 @@ use std::ffi::OsStr;
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::{Command, Output, Stdio};
 use std::sync::atomic::{AtomicU32, Ordering};
 
 use domain_lens::git::{Git, REMOVED_VARIABLES};
+
+pub mod matrix;
+pub mod repo;
 
 /// Keeps every `git` started by a test away from global and system settings.
 pub const ISOLATION: [(&str, &str); 7] = [
@@ -78,6 +81,18 @@ pub fn git<S: AsRef<OsStr>>(dir: &Path, arguments: &[S]) -> String {
         String::from_utf8_lossy(&output.stderr)
     );
     String::from_utf8_lossy(&output.stdout).trim().to_owned()
+}
+
+/// Runs Git with `input` on its standard input, in the isolated environment.
+pub fn piped(dir: &Path, arguments: &[&str], input: &[u8]) -> Output {
+    let mut command = Command::new("git");
+    command.current_dir(dir).args(arguments);
+    command.stdin(Stdio::piped()).stdout(Stdio::piped());
+    let mut child = isolate(&mut command).spawn().expect("git starts");
+    let mut stdin = child.stdin.take().expect("stdin is piped");
+    stdin.write_all(input).expect("input is sent");
+    drop(stdin);
+    child.wait_with_output().expect("git finishes")
 }
 
 /// Initializes a repository on `main` with no commit.

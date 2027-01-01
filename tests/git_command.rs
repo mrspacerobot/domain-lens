@@ -91,3 +91,31 @@ fn comparisons_run_no_configured_helper() {
 
     assert!(!marker.exists(), "a configured helper was started");
 }
+
+/// Far more than a pipe holds in either direction.
+#[test]
+fn large_input_and_output_do_not_block_each_other() {
+    let temp = TempDir::new();
+    init(temp.path());
+    let id = git(temp.path(), &["hash-object", "-t", "tree", "--stdin"]);
+    let input = format!("{id}\n").repeat(50_000);
+
+    let output = runner(temp.path())
+        .run_with_input(&["cat-file", "--batch-check"], input.as_bytes())
+        .unwrap()
+        .into_success()
+        .unwrap();
+
+    assert_eq!(output.stdout.split(|byte| *byte == b'\n').count(), 50_001);
+}
+
+#[test]
+fn input_cannot_be_given_to_a_comparison_either() {
+    let temp = TempDir::new();
+
+    let error = runner(temp.path())
+        .run_with_input(&["diff-tree", "--stdin"], b"")
+        .unwrap_err();
+
+    assert!(matches!(error, GitError::UseRunDiff { .. }), "{error}");
+}
