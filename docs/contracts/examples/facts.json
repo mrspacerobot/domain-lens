@@ -1,0 +1,106 @@
+{
+  "schema_version": 1,
+  "snapshot": {
+    "context_id": "fixture-context-001",
+    "snapshot_id": "fixture-snapshot-001"
+  },
+  "side": "current",
+  "analyzer": {
+    "name": "hand-written-fixture",
+    "version": "0"
+  },
+  "files": [
+    {
+      "path": {
+        "kind": "portable",
+        "path": "src/gauge.rs"
+      },
+      "coverage": {
+        "status": "analyzed"
+      },
+      "language": "rust",
+      "package": null,
+      "declarations": [
+        {
+          "symbol": {
+            "language": "rust",
+            "path": "src/gauge.rs",
+            "scope": [],
+            "kind": "function",
+            "name": "total",
+            "signature": null
+          },
+          "range": {
+            "path": "src/gauge.rs",
+            "line_start": 3,
+            "line_end": 5
+          },
+          "detail": {
+            "kind": "function",
+            "callable": {
+              "type_parameters": [],
+              "parameters": [
+                {
+                  "name": "readings",
+                  "declared_type": {
+                    "status": "declared",
+                    "text": "&[u32]"
+                  }
+                }
+              ],
+              "return_type": {
+                "status": "declared",
+                "text": "u32"
+              }
+            }
+          }
+        }
+      ],
+      "imports": [
+        {
+          "path": "std::iter::Sum",
+          "range": {
+            "path": "src/gauge.rs",
+            "line_start": 1,
+            "line_end": 1
+          }
+        }
+      ],
+      "call_sites": [
+        {
+          "range": {
+            "path": "src/gauge.rs",
+            "line_start": 4,
+            "line_end": 4
+          },
+          "caller": {
+            "language": "rust",
+            "path": "src/gauge.rs",
+            "scope": [],
+            "kind": "function",
+            "name": "total",
+            "signature": null
+          },
+          "callee": "readings.iter().sum",
+          "candidates": [],
+          "resolved": null
+        }
+      ]
+    },
+    {
+      "path": {
+        "kind": "portable",
+        "path": "tools/report.py"
+      },
+      "coverage": {
+        "status": "unsupported",
+        "reason": "no analyzer for this language"
+      },
+      "language": null,
+      "package": null,
+      "declarations": [],
+      "imports": [],
+      "call_sites": []
+    }
+  ]
+}

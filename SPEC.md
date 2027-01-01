@@ -198,7 +198,7 @@ Separate worktrees are the proposed way to keep independent tasks isolated. Doma
 The agent publishes a review as an [A2UI](https://a2ui.org) surface: JSON messages that name components from a catalog and bind them to a data model. Domain Lens defines its own review catalog, so the agent composes the review without inventing controls or running code.
 
 - **Catalog (proposed):** `SystemMap`, `FlowView`, `ContractChanges`, `ReviewFlags`, and `CodeView`, plus `Column` and `Text` for order and explanation. The agent decides what to explain and in which order.
-- **Data model:** holds the version-2 flow document and the flags. Components bind to it, so the same facts are not repeated in the layout.
+- **Data model:** holds the flow document and the flags. Components bind to it, so the same facts are not repeated in the layout.
 - **Facts stay with Domain Lens:** contract changes, the changed-file inventory, and freshness are supplied by the tool under a reserved `/facts` path. Reject a surface that writes there.
 - **Always available:** zoom levels, contract changes, flags, the full file inventory, and the editor remain reachable when a surface leaves them out. A surface can add emphasis but can never hide a change.
 - **Fallback:** if the layout is missing or invalid but the data model is valid, show the default review and report the problem.
@@ -208,9 +208,9 @@ Pin one A2UI protocol version, initially 1.0, and validate surfaces against its 
 
 ### Flow document
 
-Proposed schema version 2 adds structured contracts, systems, flags, source ranges and evidence. The original `example-flow.json` remains a loadable version-1 demonstration through a compatibility adapter. Missing confidence/evidence in old documents means unknown; missing freshness metadata means freshness cannot be established.
+The flow document, schema version 1, holds structured contracts, systems, flags, source ranges and evidence. `example-flow.json` is a demonstration of it. Missing freshness metadata means freshness cannot be established.
 
-An illustrative version-2 agent payload:
+An illustrative agent payload:
 
 ```json
 {
@@ -225,7 +225,7 @@ An illustrative version-2 agent payload:
       { "id": "map", "component": "SystemMap", "flows": { "@path": "/flows" } }
     ],
     "dataModel": {
-      "schema_version": 2,
+      "schema_version": 1,
       "generation_context": "context-issued-by-domain-lens",
       "flags": [
         {

@@ -23,7 +23,7 @@ Likely areas: src/model/, src/flow/validate.rs, src/flow/systems.rs, docs/contra
 
 ## Acceptance criteria
 
-- [ ] Add systems to schema version 2 with an ID, a label, and an internal or external kind; let each node reference one. If DL-02 has not started, define this there instead.
+- [ ] Add systems to the flow format with an ID, a label, and an internal or external kind; let each node reference one. If DL-02 has not started, define this there instead.
 - [ ] Reject references to undefined systems. Show nodes without one as ungrouped.
 - [ ] Let the agent suggest the grouping, and let the developer rename a system or move a component. Keep the correction for the repository, and do not let a later import overwrite it.
 - [ ] Store corrections apart from cached flows, so cache cleanup does not remove them. Record the chosen location and format.

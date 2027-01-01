@@ -1,0 +1,657 @@
+{
+  "schema_version": 1,
+  "snapshot": {
+    "context_id": "fixture-context-001",
+    "snapshot_id": "fixture-snapshot-001"
+  },
+  "side": "current",
+  "analyzer": {
+    "name": "hand-written-fixture",
+    "version": "0"
+  },
+  "files": [
+    {
+      "path": {
+        "kind": "portable",
+        "path": "fixtures/contracts/rust/gauge.rs"
+      },
+      "coverage": {
+        "status": "analyzed"
+      },
+      "language": "rust",
+      "package": null,
+      "declarations": [
+        {
+          "symbol": {
+            "language": "rust",
+            "path": "fixtures/contracts/rust/gauge.rs",
+            "scope": [],
+            "kind": "struct",
+            "name": "SnowGauge",
+            "signature": null
+          },
+          "range": {
+            "path": "fixtures/contracts/rust/gauge.rs",
+            "line_start": 3,
+            "line_end": 6
+          },
+          "detail": {
+            "kind": "struct",
+            "type_parameters": [],
+            "fields": [
+              {
+                "name": "resort",
+                "declared_type": {
+                  "status": "declared",
+                  "text": "String"
+                }
+              },
+              {
+                "name": "depth_cm",
+                "declared_type": {
+                  "status": "declared",
+                  "text": "u32"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "symbol": {
+            "language": "rust",
+            "path": "fixtures/contracts/rust/gauge.rs",
+            "scope": [],
+            "kind": "enum",
+            "name": "Reading",
+            "signature": null
+          },
+          "range": {
+            "path": "fixtures/contracts/rust/gauge.rs",
+            "line_start": 8,
+            "line_end": 11
+          },
+          "detail": {
+            "kind": "enum",
+            "type_parameters": [],
+            "supertypes": {
+              "extends": [],
+              "implements": []
+            },
+            "variants": [
+              {
+                "name": "Measured",
+                "fields": [
+                  {
+                    "name": "0",
+                    "declared_type": {
+                      "status": "declared",
+                      "text": "u32"
+                    }
+                  }
+                ]
+              },
+              {
+                "name": "Missing",
+                "fields": [
+                  {
+                    "name": "reason",
+                    "declared_type": {
+                      "status": "declared",
+                      "text": "String"
+                    }
+                  }
+                ]
+              }
+            ],
+            "fields": []
+          }
+        },
+        {
+          "symbol": {
+            "language": "rust",
+            "path": "fixtures/contracts/rust/gauge.rs",
+            "scope": [],
+            "kind": "trait",
+            "name": "Measure",
+            "signature": null
+          },
+          "range": {
+            "path": "fixtures/contracts/rust/gauge.rs",
+            "line_start": 13,
+            "line_end": 15
+          },
+          "detail": {
+            "kind": "trait",
+            "type_parameters": [],
+            "supertypes": {
+              "extends": [
+                "Display"
+              ],
+              "implements": []
+            }
+          }
+        },
+        {
+          "symbol": {
+            "language": "rust",
+            "path": "fixtures/contracts/rust/gauge.rs",
+            "scope": [
+              "Measure"
+            ],
+            "kind": "method",
+            "name": "reading",
+            "signature": null
+          },
+          "range": {
+            "path": "fixtures/contracts/rust/gauge.rs",
+            "line_start": 14,
+            "line_end": 14
+          },
+          "detail": {
+            "kind": "method",
+            "receiver": "&self",
+            "callable": {
+              "type_parameters": [],
+              "parameters": [],
+              "return_type": {
+                "status": "declared",
+                "text": "Reading"
+              }
+            }
+          }
+        },
+        {
+          "symbol": {
+            "language": "rust",
+            "path": "fixtures/contracts/rust/gauge.rs",
+            "scope": [],
+            "kind": "implementation",
+            "name": "SnowGauge",
+            "signature": null
+          },
+          "range": {
+            "path": "fixtures/contracts/rust/gauge.rs",
+            "line_start": 17,
+            "line_end": 25
+          },
+          "detail": {
+            "kind": "implementation",
+            "blocks": [
+              {
+                "range": {
+                  "path": "fixtures/contracts/rust/gauge.rs",
+                  "line_start": 17,
+                  "line_end": 25
+                },
+                "type_parameters": []
+              },
+              {
+                "range": {
+                  "path": "fixtures/contracts/rust/gauge.rs",
+                  "line_start": 43,
+                  "line_end": 50
+                },
+                "type_parameters": [
+                  "SnowGauge: Display"
+                ]
+              }
+            ],
+            "trait_name": null
+          }
+        },
+        {
+          "symbol": {
+            "language": "rust",
+            "path": "fixtures/contracts/rust/gauge.rs",
+            "scope": [
+              "SnowGauge"
+            ],
+            "kind": "method",
+            "name": "reading",
+            "signature": null
+          },
+          "range": {
+            "path": "fixtures/contracts/rust/gauge.rs",
+            "line_start": 18,
+            "line_end": 20
+          },
+          "detail": {
+            "kind": "method",
+            "receiver": "&self",
+            "callable": {
+              "type_parameters": [],
+              "parameters": [],
+              "return_type": {
+                "status": "declared",
+                "text": "u32"
+              }
+            }
+          }
+        },
+        {
+          "symbol": {
+            "language": "rust",
+            "path": "fixtures/contracts/rust/gauge.rs",
+            "scope": [
+              "SnowGauge"
+            ],
+            "kind": "method",
+            "name": "reset",
+            "signature": null
+          },
+          "range": {
+            "path": "fixtures/contracts/rust/gauge.rs",
+            "line_start": 22,
+            "line_end": 24
+          },
+          "detail": {
+            "kind": "method",
+            "receiver": "&mut self",
+            "callable": {
+              "type_parameters": [],
+              "parameters": [],
+              "return_type": {
+                "status": "language_implicit",
+                "text": "()"
+              }
+            }
+          }
+        },
+        {
+          "symbol": {
+            "language": "rust",
+            "path": "fixtures/contracts/rust/gauge.rs",
+            "scope": [],
+            "kind": "implementation",
+            "name": "<SnowGauge as Display>",
+            "signature": null
+          },
+          "range": {
+            "path": "fixtures/contracts/rust/gauge.rs",
+            "line_start": 27,
+            "line_end": 31
+          },
+          "detail": {
+            "kind": "implementation",
+            "blocks": [
+              {
+                "range": {
+                  "path": "fixtures/contracts/rust/gauge.rs",
+                  "line_start": 27,
+                  "line_end": 31
+                },
+                "type_parameters": []
+              }
+            ],
+            "trait_name": "Display"
+          }
+        },
+        {
+          "symbol": {
+            "language": "rust",
+            "path": "fixtures/contracts/rust/gauge.rs",
+            "scope": [
+              "<SnowGauge as Display>"
+            ],
+            "kind": "method",
+            "name": "fmt",
+            "signature": null
+          },
+          "range": {
+            "path": "fixtures/contracts/rust/gauge.rs",
+            "line_start": 28,
+            "line_end": 30
+          },
+          "detail": {
+            "kind": "method",
+            "receiver": "&self",
+            "callable": {
+              "type_parameters": [],
+              "parameters": [
+                {
+                  "name": "f",
+                  "declared_type": {
+                    "status": "declared",
+                    "text": "&mut std::fmt::Formatter<'_>"
+                  }
+                }
+              ],
+              "return_type": {
+                "status": "declared",
+                "text": "std::fmt::Result"
+              }
+            }
+          }
+        },
+        {
+          "symbol": {
+            "language": "rust",
+            "path": "fixtures/contracts/rust/gauge.rs",
+            "scope": [],
+            "kind": "implementation",
+            "name": "<SnowGauge as Measure>",
+            "signature": null
+          },
+          "range": {
+            "path": "fixtures/contracts/rust/gauge.rs",
+            "line_start": 33,
+            "line_end": 37
+          },
+          "detail": {
+            "kind": "implementation",
+            "blocks": [
+              {
+                "range": {
+                  "path": "fixtures/contracts/rust/gauge.rs",
+                  "line_start": 33,
+                  "line_end": 37
+                },
+                "type_parameters": []
+              }
+            ],
+            "trait_name": "Measure"
+          }
+        },
+        {
+          "symbol": {
+            "language": "rust",
+            "path": "fixtures/contracts/rust/gauge.rs",
+            "scope": [
+              "<SnowGauge as Measure>"
+            ],
+            "kind": "method",
+            "name": "reading",
+            "signature": null
+          },
+          "range": {
+            "path": "fixtures/contracts/rust/gauge.rs",
+            "line_start": 34,
+            "line_end": 36
+          },
+          "detail": {
+            "kind": "method",
+            "receiver": "&self",
+            "callable": {
+              "type_parameters": [],
+              "parameters": [],
+              "return_type": {
+                "status": "declared",
+                "text": "Reading"
+              }
+            }
+          }
+        },
+        {
+          "symbol": {
+            "language": "rust",
+            "path": "fixtures/contracts/rust/gauge.rs",
+            "scope": [],
+            "kind": "function",
+            "name": "labelled",
+            "signature": null
+          },
+          "range": {
+            "path": "fixtures/contracts/rust/gauge.rs",
+            "line_start": 39,
+            "line_end": 41
+          },
+          "detail": {
+            "kind": "function",
+            "callable": {
+              "type_parameters": [
+                "T: Display"
+              ],
+              "parameters": [
+                {
+                  "name": "value",
+                  "declared_type": {
+                    "status": "declared",
+                    "text": "T"
+                  }
+                }
+              ],
+              "return_type": {
+                "status": "declared",
+                "text": "String"
+              }
+            }
+          }
+        },
+        {
+          "symbol": {
+            "language": "rust",
+            "path": "fixtures/contracts/rust/gauge.rs",
+            "scope": [
+              "SnowGauge"
+            ],
+            "kind": "method",
+            "name": "is_bare",
+            "signature": null
+          },
+          "range": {
+            "path": "fixtures/contracts/rust/gauge.rs",
+            "line_start": 47,
+            "line_end": 49
+          },
+          "detail": {
+            "kind": "method",
+            "receiver": "&self",
+            "callable": {
+              "type_parameters": [],
+              "parameters": [],
+              "return_type": {
+                "status": "declared",
+                "text": "bool"
+              }
+            }
+          }
+        }
+      ],
+      "imports": [
+        {
+          "path": "std::fmt::Display",
+          "range": {
+            "path": "fixtures/contracts/rust/gauge.rs",
+            "line_start": 1,
+            "line_end": 1
+          }
+        }
+      ],
+      "call_sites": [
+        {
+          "range": {
+            "path": "fixtures/contracts/rust/gauge.rs",
+            "line_start": 29,
+            "line_end": 29
+          },
+          "caller": {
+            "language": "rust",
+            "path": "fixtures/contracts/rust/gauge.rs",
+            "scope": [
+              "<SnowGauge as Display>"
+            ],
+            "kind": "method",
+            "name": "fmt",
+            "signature": null
+          },
+          "callee": "f.write_str",
+          "candidates": [],
+          "resolved": null
+        },
+        {
+          "range": {
+            "path": "fixtures/contracts/rust/gauge.rs",
+            "line_start": 35,
+            "line_end": 35
+          },
+          "caller": {
+            "language": "rust",
+            "path": "fixtures/contracts/rust/gauge.rs",
+            "scope": [
+              "<SnowGauge as Measure>"
+            ],
+            "kind": "method",
+            "name": "reading",
+            "signature": null
+          },
+          "callee": "Reading::Measured",
+          "candidates": [],
+          "resolved": null
+        },
+        {
+          "range": {
+            "path": "fixtures/contracts/rust/gauge.rs",
+            "line_start": 40,
+            "line_end": 40
+          },
+          "caller": {
+            "language": "rust",
+            "path": "fixtures/contracts/rust/gauge.rs",
+            "scope": [],
+            "kind": "function",
+            "name": "labelled",
+            "signature": null
+          },
+          "callee": "value.to_string",
+          "candidates": [],
+          "resolved": null
+        }
+      ]
+    },
+    {
+      "path": {
+        "kind": "portable",
+        "path": "fixtures/contracts/rust/report.rs"
+      },
+      "coverage": {
+        "status": "analyzed"
+      },
+      "language": "rust",
+      "package": null,
+      "declarations": [
+        {
+          "symbol": {
+            "language": "rust",
+            "path": "fixtures/contracts/rust/report.rs",
+            "scope": [],
+            "kind": "function",
+            "name": "summary",
+            "signature": null
+          },
+          "range": {
+            "path": "fixtures/contracts/rust/report.rs",
+            "line_start": 3,
+            "line_end": 6
+          },
+          "detail": {
+            "kind": "function",
+            "callable": {
+              "type_parameters": [],
+              "parameters": [
+                {
+                  "name": "gauge",
+                  "declared_type": {
+                    "status": "declared",
+                    "text": "&SnowGauge"
+                  }
+                }
+              ],
+              "return_type": {
+                "status": "declared",
+                "text": "String"
+              }
+            }
+          }
+        }
+      ],
+      "imports": [
+        {
+          "path": "super::gauge::{SnowGauge, labelled}",
+          "range": {
+            "path": "fixtures/contracts/rust/report.rs",
+            "line_start": 1,
+            "line_end": 1
+          }
+        }
+      ],
+      "call_sites": [
+        {
+          "range": {
+            "path": "fixtures/contracts/rust/report.rs",
+            "line_start": 4,
+            "line_end": 4
+          },
+          "caller": {
+            "language": "rust",
+            "path": "fixtures/contracts/rust/report.rs",
+            "scope": [],
+            "kind": "function",
+            "name": "summary",
+            "signature": null
+          },
+          "callee": "gauge.reading",
+          "candidates": [
+            {
+              "language": "rust",
+              "path": "fixtures/contracts/rust/gauge.rs",
+              "scope": [
+                "Measure"
+              ],
+              "kind": "method",
+              "name": "reading",
+              "signature": null
+            },
+            {
+              "language": "rust",
+              "path": "fixtures/contracts/rust/gauge.rs",
+              "scope": [
+                "SnowGauge"
+              ],
+              "kind": "method",
+              "name": "reading",
+              "signature": null
+            },
+            {
+              "language": "rust",
+              "path": "fixtures/contracts/rust/gauge.rs",
+              "scope": [
+                "<SnowGauge as Measure>"
+              ],
+              "kind": "method",
+              "name": "reading",
+              "signature": null
+            }
+          ],
+          "resolved": null
+        },
+        {
+          "range": {
+            "path": "fixtures/contracts/rust/report.rs",
+            "line_start": 5,
+            "line_end": 5
+          },
+          "caller": {
+            "language": "rust",
+            "path": "fixtures/contracts/rust/report.rs",
+            "scope": [],
+            "kind": "function",
+            "name": "summary",
+            "signature": null
+          },
+          "callee": "labelled",
+          "candidates": [
+            {
+              "language": "rust",
+              "path": "fixtures/contracts/rust/gauge.rs",
+              "scope": [],
+              "kind": "function",
+              "name": "labelled",
+              "signature": null
+            }
+          ],
+          "resolved": null
+        }
+      ]
+    }
+  ]
+}

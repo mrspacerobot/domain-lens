@@ -1,0 +1,297 @@
+{
+  "description": "Hand-written mixed-language branch. Content and commit IDs are placeholders.",
+  "snapshot": {
+    "context_id": "fixture-context-001",
+    "snapshot_id": "fixture-snapshot-001"
+  },
+  "fact_documents": [
+    "rust/facts.json",
+    "java/facts.json"
+  ],
+  "inventory": [
+    {
+      "base": {
+        "state": "present",
+        "file": {
+          "path": {
+            "kind": "portable",
+            "path": "fixtures/contracts/rust/gauge.rs"
+          },
+          "content_id": "gauge-base",
+          "mode": "regular",
+          "content": "text"
+        }
+      },
+      "head": {
+        "state": "present",
+        "file": {
+          "path": {
+            "kind": "portable",
+            "path": "fixtures/contracts/rust/gauge.rs"
+          },
+          "content_id": "gauge-head",
+          "mode": "regular",
+          "content": "text"
+        }
+      },
+      "index": {
+        "state": "present",
+        "file": {
+          "path": {
+            "kind": "portable",
+            "path": "fixtures/contracts/rust/gauge.rs"
+          },
+          "content_id": "gauge-index",
+          "mode": "regular",
+          "content": "text"
+        }
+      },
+      "worktree": {
+        "state": "present",
+        "file": {
+          "path": {
+            "kind": "portable",
+            "path": "fixtures/contracts/rust/gauge.rs"
+          },
+          "content_id": "gauge-work",
+          "mode": "regular",
+          "content": "text"
+        }
+      }
+    },
+    {
+      "base": {
+        "state": "present",
+        "file": {
+          "path": {
+            "kind": "portable",
+            "path": "fixtures/contracts/java/SnowGateway.java"
+          },
+          "content_id": "java-base",
+          "mode": "regular",
+          "content": "text"
+        }
+      },
+      "head": {
+        "state": "present",
+        "file": {
+          "path": {
+            "kind": "portable",
+            "path": "fixtures/contracts/java/SnowGateway.java"
+          },
+          "content_id": "java-head",
+          "mode": "regular",
+          "content": "text"
+        }
+      },
+      "index": {
+        "state": "present",
+        "file": {
+          "path": {
+            "kind": "portable",
+            "path": "fixtures/contracts/java/SnowGateway.java"
+          },
+          "content_id": "java-head",
+          "mode": "regular",
+          "content": "text"
+        }
+      },
+      "worktree": {
+        "state": "present",
+        "file": {
+          "path": {
+            "kind": "portable",
+            "path": "fixtures/contracts/java/SnowGateway.java"
+          },
+          "content_id": "java-head",
+          "mode": "regular",
+          "content": "text"
+        }
+      }
+    },
+    {
+      "base": {
+        "state": "present",
+        "file": {
+          "path": {
+            "kind": "portable",
+            "path": "fixtures/contracts/other/report.py"
+          },
+          "content_id": "py-base",
+          "mode": "regular",
+          "content": "text"
+        }
+      },
+      "head": {
+        "state": "present",
+        "file": {
+          "path": {
+            "kind": "portable",
+            "path": "fixtures/contracts/other/report.py"
+          },
+          "content_id": "py-base",
+          "mode": "regular",
+          "content": "text"
+        }
+      },
+      "index": {
+        "state": "present",
+        "file": {
+          "path": {
+            "kind": "portable",
+            "path": "fixtures/contracts/other/report.py"
+          },
+          "content_id": "py-base",
+          "mode": "regular",
+          "content": "text"
+        }
+      },
+      "worktree": {
+        "state": "present",
+        "file": {
+          "path": {
+            "kind": "portable",
+            "path": "fixtures/contracts/other/report.py"
+          },
+          "content_id": "py-work",
+          "mode": "regular",
+          "content": "text"
+        }
+      }
+    },
+    {
+      "base": {
+        "state": "absent"
+      },
+      "head": {
+        "state": "absent"
+      },
+      "index": {
+        "state": "absent"
+      },
+      "worktree": {
+        "state": "present",
+        "file": {
+          "path": {
+            "kind": "portable",
+            "path": "fixtures/contracts/other/settings.toml"
+          },
+          "content_id": "toml-work",
+          "mode": "regular",
+          "content": "text"
+        }
+      }
+    }
+  ],
+  "unchanged_context": [
+    "fixtures/contracts/rust/report.rs"
+  ],
+  "other_coverage": [
+    {
+      "path": {
+        "kind": "portable",
+        "path": "fixtures/contracts/other/report.py"
+      },
+      "coverage": {
+        "status": "unsupported",
+        "reason": "no analyzer for this language"
+      }
+    },
+    {
+      "path": {
+        "kind": "portable",
+        "path": "fixtures/contracts/other/settings.toml"
+      },
+      "coverage": {
+        "status": "unsupported",
+        "reason": "no analyzer for this file type"
+      }
+    }
+  ],
+  "unmapped_changed_paths": [
+    "fixtures/contracts/other/settings.toml"
+  ],
+  "flow": {
+    "schema_version": 1,
+    "generation_context": "fixture-context-001",
+    "flags": [],
+    "flows": [
+      {
+        "id": "snow",
+        "label": "Snow report",
+        "systems": [
+          {
+            "id": "resort",
+            "label": "Resort",
+            "kind": "internal"
+          }
+        ],
+        "nodes": [
+          {
+            "id": "summary",
+            "label": "summary",
+            "system": "resort",
+            "source": {
+              "path": "fixtures/contracts/rust/report.rs",
+              "symbol": "summary",
+              "line_start": 3,
+              "line_end": 6
+            }
+          },
+          {
+            "id": "gauge",
+            "label": "SnowGauge",
+            "system": "resort",
+            "source": {
+              "path": "fixtures/contracts/rust/gauge.rs",
+              "symbol": "SnowGauge.reading",
+              "line_start": 18,
+              "line_end": 20
+            }
+          },
+          {
+            "id": "gateway",
+            "label": "SnowGateway",
+            "system": "resort",
+            "source": {
+              "path": "fixtures/contracts/java/SnowGateway.java",
+              "symbol": "SnowGateway.fetch",
+              "line_start": 38,
+              "line_end": 41
+            }
+          },
+          {
+            "id": "format",
+            "label": "format_report",
+            "source": {
+              "path": "fixtures/contracts/other/report.py",
+              "symbol": "format_report",
+              "line_start": 1,
+              "line_end": 2
+            }
+          }
+        ],
+        "edges": [
+          {
+            "from": "summary",
+            "to": "gauge",
+            "kind": "call",
+            "interface": "reading",
+            "inputs": [],
+            "output": {
+              "type": "u32"
+            },
+            "confidence": "inferred",
+            "evidence": [
+              {
+                "path": "fixtures/contracts/rust/report.rs",
+                "line_start": 4,
+                "line_end": 4
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

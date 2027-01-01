@@ -2,6 +2,10 @@
 
 Read SPEC.md, PLANS.md, the selected current GitHub issue, and completed dependency decisions before editing. Keep each change within its assigned issue; later issue details are provisional.
 
+## Teaching and learning sessions
+
+When tutoring the developer, read [TEACHING.md](TEACHING.md) and [learning progress](docs/LEARNING.md) before giving the next step. Display teaching in `${XDG_RUNTIME_DIR:-/tmp}/domain-lens-rust-lesson.html`, opened in the browser with `xdg-open`, for both text and voice sessions. Update it for every lesson step and teaching explanation; chat alone is insufficient. Follow the accelerated loop in TEACHING.md: once the developer shows they grasp a concept, the assistant writes the code and explains it for review; the developer writes code when they ask to. Include these requirements in tutor handoffs.
+
 ## Rust workspace
 
 The root package is the `domain-lens` binary. Use the stable Rust toolchain with rustfmt and Clippy, as selected by rust-toolchain.toml. Edition 2024 requires Rust 1.85 or newer. Commit Cargo.lock for reproducible dependency resolution; add libraries only when the selected issue needs them.

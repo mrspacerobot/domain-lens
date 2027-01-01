@@ -4,6 +4,7 @@ An early exploration of an agent-independent terminal tool for understanding a s
 
 - [Product spec](SPEC.md): interview-confirmed requirements and a proposed agent/worktree integration.
 - [Implementation roadmap](PLANS.md): milestone goals and sequencing. [GitHub issues](https://github.com/mrspacerobot/domain-lens/issues) track the work.
+- [Implementation guide](docs/implementation/README.md): architecture boundaries, plans for issues 1 to 33 of 40, and a prompt for learning with a model while writing the code yourself.
 - [Codex workflow](docs/CODEX_WORKFLOW.md): researched guidance for implementing and reviewing one issue at a time.
 - [Research](RESEARCH.md): Rust libraries, Git, temporary caches and agent integration.
 - [Example flow](example-flow.json): a fictional ski weather example.
@@ -46,7 +47,7 @@ For an optimized binary, run `cargo build --locked --release`; on Linux it is wr
 
 A Windows build was checked once, on 2026-10-30. Windows is not a current target, and macOS has not been verified.
 
-The bootstrap has no third-party Rust dependencies. Keep Cargo.lock tracked as dependencies are introduced. See the [bootstrap evidence](docs/validation/dl-01-bootstrap.md) for the checks actually run (including that Windows build), the machines they ran on, and what remains unverified.
+The only third-party Rust dependencies are Serde and serde_json, for the JSON contracts. Keep Cargo.lock tracked as more are introduced. See the [bootstrap evidence](docs/validation/dl-01-bootstrap.md) for the checks actually run (including that Windows build), the machines they ran on, and what remains unverified.
 
 ## Try the prototype
 
