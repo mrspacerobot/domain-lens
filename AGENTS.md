@@ -20,7 +20,7 @@ cargo clippy --locked --all-targets -- -D warnings
 cargo run --locked -- --help
 ```
 
-Report actual results and unavailable prerequisites. Headless checks do not establish real terminal or harness compatibility.
+CI runs the same commands on Linux for every pull request (`.github/workflows/`). Report actual results and unavailable prerequisites. Headless checks do not establish real terminal or harness compatibility.
 
 ## Readable Rust
 
