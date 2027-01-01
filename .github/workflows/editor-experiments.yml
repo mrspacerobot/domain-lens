@@ -1,0 +1,73 @@
+name: Editor experiments
+
+on:
+  pull_request:
+    paths:
+      - "experiments/*-editor/**"
+      - "src/**"
+      - "Cargo.*"
+      - "examples/**"
+      - "example-flow.json"
+      - "docs/validation/**"
+      - "rust-toolchain.toml"
+      - ".github/workflows/editor-experiments.yml"
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  neovim-editor:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: experiments/neovim-editor
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the toolchain from rust-toolchain.toml
+        run: rustup toolchain install
+      - name: Install Neovim
+        working-directory: ${{ runner.temp }}
+        env:
+          VERSION: v0.12.2
+          SHA256: 31cf85945cb600d96cdf69f88bc68bec814acbff50863c5546adef3a1bcef260
+        run: |
+          curl -fsSLO "https://github.com/neovim/neovim/releases/download/$VERSION/nvim-linux-x86_64.tar.gz"
+          echo "$SHA256  nvim-linux-x86_64.tar.gz" | sha256sum --check
+          tar -xzf nvim-linux-x86_64.tar.gz
+          echo "$PWD/nvim-linux-x86_64/bin" >> "$GITHUB_PATH"
+      - run: cargo fmt --check
+      - run: cargo clippy --locked --all-targets -- -D warnings
+      - run: cargo test --release --locked --no-fail-fast
+      - run: cargo build --release --locked
+      - name: Drive the program on a pseudo-terminal
+        run: |
+          mkdir -p "$RUNNER_TEMP/pty"
+          python3 pty/pty_pass.py target/release/neovim-editor "$RUNNER_TEMP/pty"
+
+  inline-editor:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: experiments/inline-editor
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the toolchain from rust-toolchain.toml
+        run: rustup toolchain install
+      - run: cargo fmt --check
+      - run: cargo clippy --locked --all-targets -- -D warnings
+      - run: cargo test --release --locked --no-fail-fast

@@ -1,0 +1,40 @@
+DOMAIN LENS  [STANDARD]  saved
+[ Browser ]                      │ 1  1   """Fictional example of a ski resort weather request."""
+ ↓ SEND resort: str              │ 2  2   from dataclasses import dataclass
+ ↑ RETURN str                    │ 3  3
+[ RequestHandler ]               │ 4  4   @dataclass
+ ↓ SEND resort: str              │ 5  5   class WeatherReport:
+ ↑ RETURN WeatherReport          │ 6  6       resort: str
+[ SnowService ]                  │ 7  7       snowfall_cm: int
+ ↓ SEND resort: str              │ 8  8
+ ↑ RETURN int                    │ 9  9   class RequestHandler:
+[ WeatherGateway ]               │10 10       def __init__(self, service):
+ ↓ SEND resort: str              │11 11           self.service = service
+ ↑ RETURN int                    │12 12
+[ MockWeatherAPI ]               │13 13       def handle(self, resort: str) -> str:
+                                 │14 14           report = self.service.report(resort)
+                                 │15 15           return f"{report.resort}: {report.snowfall_cm} cm fresh snow"
+                                 │16 16
+                                 │17 17   class SnowService:
+                                 │18 18       def __init__(self, gateway):
+                                 │19 19           self.gateway = gateway
+                                 │20 20
+                                 │21 21       def report(self, resort: str) -> WeatherReport:
+                                 │22    -         snowfall = self.gateway.fetch(resort)
+                                 │23    -         return WeatherReport(resort, snowfall)
+                                 │24    -
+                                 │25    - class WeatherGateway:
+                                 │26    -     def __init__(self, api):
+                                 │27    -         self.api = api
+                                 │28    -
+                                 │29    -     def fetch(self, resort: str) -> int:
+                                 │30    -         return self.api.snowfall(resort)
+                                 │   22 +         name = resort.strip().title()
+                                 │   23 +         snowfall = self.gateway.fetch(name)
+                                 │   24 +         return WeatherReport(name, snowfall)
+                                 │31 25
+                                 │   26 + # Wide and combining text: 雪 Śnieżka, café
+                                 │32 27   class MockWeatherAPI:
+                                 │33 28       def snowfall(self, resort: str) -> int:
+                                 │34    -         return {"Snow Peak": 18, "Pine Ridge": 7}.get(resort, 0)
+^S save  ^Q quit  F2 vim  ^C copy  ^X cut  ^V paste  ^Z undo  ^Y redo  Shift select  PgUp/PgDn page  ^Up/^Down scroll
