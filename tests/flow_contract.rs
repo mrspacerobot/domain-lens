@@ -5,6 +5,8 @@ use domain_lens::model::{DecodeError, decode};
 use serde_json::{Value, json};
 
 const FLOW: &str = include_str!("../docs/contracts/examples/flow-v2.json");
+const DEMO: &str = include_str!("../example-flow.json");
+const DEMO_SOURCE: &str = include_str!("../examples/ski_flow.py");
 const SPEC: &str = include_str!("../SPEC.md");
 
 type Change = fn(&mut Value);
@@ -58,6 +60,25 @@ fn flow_document_round_trips() {
     let encoded = serde_json::to_string(&document).expect("flow encodes");
 
     assert_eq!(decode::<FlowDocument>(&encoded).unwrap(), document);
+}
+
+#[test]
+fn the_demo_flow_matches_its_source() {
+    let document: FlowDocument = decode(DEMO).expect("the demo decodes");
+    let flow = &document.flows[0];
+    let source: Vec<&str> = DEMO_SOURCE.lines().collect();
+
+    assert_eq!((flow.nodes.len(), flow.edges.len()), (5, 8));
+    assert_eq!(flow.nodes[0].location, NodeLocation::External);
+    for node in &flow.nodes[1..] {
+        let NodeLocation::Local { symbol, range } = &node.location else {
+            panic!("{} has no source range", node.label);
+        };
+        assert_eq!(source[range.line_start() - 1], format!("class {symbol}:"));
+        assert!(!source[range.line_end() - 1].is_empty());
+        let after = source.get(range.line_end()).copied().unwrap_or_default();
+        assert!(after.is_empty(), "{symbol} continues after its range");
+    }
 }
 
 #[test]
