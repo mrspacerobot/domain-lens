@@ -1,0 +1,19 @@
+{
+  "skills": {
+    "review-code": {
+      "commit": "6323e24814f15644e0fc0cd78126f71c1ab34377",
+      "computedHash": "1af0a509204d59d9e4b498cc46786dc026d060b74b9d3f9fe039344d8a05eb7a",
+      "skillPath": "skills/review-code/SKILL.md",
+      "source": "mrspacerobot/skills",
+      "sourceType": "github"
+    },
+    "write-code": {
+      "commit": "6323e24814f15644e0fc0cd78126f71c1ab34377",
+      "computedHash": "5c2f19a6ac511cab03e28474f0784de3169091d6c698f3e12532ad3ac342703f",
+      "skillPath": "skills/write-code/SKILL.md",
+      "source": "mrspacerobot/skills",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

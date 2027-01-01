@@ -20,6 +20,8 @@ CI runs the same commands on Linux for every pull request (`.github/workflows/`)
 
 ## Readable Rust
 
+Use the `write-code` skill before changing code and the `review-code` skill when reviewing. Both are installed from mrspacerobot/skills, so change them there and run `npx skills update`. Where this file differs, it wins.
+
 - Give each function one clear responsibility and one level of detail. Aim for a function body of at most 15 lines; review longer functions for a useful extraction. Keep related logic together when splitting it would make it harder to follow.
 - Keep parameter lists and files manageable. Consider grouping related parameters into a meaningful type and splitting files by responsibility. Three parameters and 200 lines per file are review prompts, not automatic limits.
 - Prefer clear names, straightforward expressions, and early returns where they make the main path easier to follow. Explain why in comments when the code alone cannot convey the reason.
