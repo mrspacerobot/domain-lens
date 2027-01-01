@@ -269,3 +269,67 @@ fn old_numbers_follow_their_text_above_and_below_the_same_line() {
         assert!(screen.contains(row), "{row:?} in\n{screen}");
     }
 }
+
+#[test]
+fn missing_final_newline_is_a_replacement_without_changing_source() {
+    let mut h = Setup::vim("same").against("same\n").start();
+    assert!(h.shows("1   - same"));
+    assert!(h.shows("1 + same"));
+    assert_eq!(h.saved(), b"same");
+
+    h.typed(":set eol\n");
+    assert!(!h.shows("- same"));
+    assert!(h.shows("1 1   same"));
+    assert_eq!(h.saved(), b"same\n");
+}
+
+#[test]
+fn deletion_preserves_a_lone_carriage_return_in_the_baseline() {
+    let mut h = Setup::vim("new").against("old\r").start();
+    assert!(h.shows("1   - old^M"), "{:#?}", h.editor());
+    assert_eq!(h.saved(), b"new");
+}
+
+#[test]
+fn an_empty_placeholder_does_not_get_a_source_number() {
+    let mut h = Setup::vim("").start();
+    assert!(!h.shows("1 1"));
+    h.typed("iword\x1b");
+    assert!(h.shows("1 + word"));
+    h.typed("ggdG");
+    assert!(!h.shows("1 1"));
+    assert_eq!(h.saved(), b"");
+}
+
+#[test]
+fn a_newline_created_in_an_empty_file_is_a_real_added_line() {
+    let mut h = Setup::vim("").start();
+    h.typed("o\x1bggdd");
+    assert!(h.shows("1 +"), "{:#?}", h.editor());
+    assert_eq!(h.text(), "\n", "the host tracks the newline before a save");
+    h.ctrl('q');
+    assert!(!h.app.quit, "the added newline is an unsaved edit");
+    assert_eq!(h.saved(), b"\n");
+
+    h.typed(":set noeol\n");
+    assert!(!h.shows("1 1") && !h.shows("1 +"));
+    assert_eq!(h.saved(), b"");
+}
+
+#[test]
+fn every_added_line_keeps_a_background_alongside_syntax() {
+    use neovim_editor::theme::ADDED;
+    use ratatui::style::Color;
+
+    let current = "pass\nreturn new_first\nreturn new_second\nreturn new_third\n";
+    let mut h = Setup::vim(current).against("pass\n").start();
+    for text in ["new_first", "new_second", "new_third"] {
+        let at = h.position(text);
+        let screen = h.terminal.backend().buffer();
+        let name = screen.cell(at).unwrap();
+        let keyword = screen.cell((at.0 - 7, at.1)).unwrap();
+        assert_eq!(name.bg, Color::from_u32(ADDED), "{text}");
+        assert_eq!(name.bg, keyword.bg, "{text}");
+        assert_ne!(name.fg, keyword.fg, "the token color stays visible");
+    }
+}

@@ -5,6 +5,7 @@ use std::io;
 use std::path::Path;
 use std::sync::mpsc::{Receiver, Sender};
 
+use domain_lens::editor::NEOVIM_PROJECTION;
 use rmpv::Value;
 
 use crate::document::{Document, LineEnding};
@@ -63,6 +64,7 @@ pub fn open(
     let client = check_version(&api)?;
     call("nvim_ui_attach", attach_arguments(launch.size))?;
     let buffer = call("nvim_exec_lua", lua(HOST, host_options(client, &contents)))?;
+    call("nvim_exec_lua", lua(NEOVIM_PROJECTION, Value::Nil))?;
     call("nvim_exec_lua", lua(VIEW, view_options(client, &contents)))?;
     call("nvim_exec_lua", lua(REVEAL, Value::Nil))?;
     call("nvim_exec_lua", lua(CONTROLS, Value::Nil))?;
@@ -149,11 +151,9 @@ fn view_options(client: u64, contents: &Contents<'_>) -> Value {
         ("selected", theme::SELECTED),
     ];
     let colors = colors.map(|(name, rgb)| (name, Value::from(rgb)));
-    let blank_is_empty = contents.document.format.blank_is_empty;
     rpc::map(vec![
         ("channel", client.into()),
         ("baseline", contents.baseline.into()),
-        ("blank_is_empty", blank_is_empty.into()),
         ("flag", flag),
         ("colors", rpc::map(colors.to_vec())),
     ])
