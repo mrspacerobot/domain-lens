@@ -16,6 +16,7 @@ Likely areas: src/flow/validate.rs, src/flow/compat.rs. These paths are proposed
 ## Acceptance criteria
 
 - [ ] Reject unsupported schemas, duplicate IDs, missing endpoints, invalid ranges, wrong contexts, and path/symlink escapes.
+- [ ] Keep validation independent of how the document arrives, so DL-39 can run it on the flow document inside an A2UI surface.
 - [ ] Require inspectable source evidence for evidenced links; retain explicit inferred/unknown and external-component states.
 - [ ] Reject stale snapshots including changes to analyzed unchanged files and newly added/deleted paths.
 - [ ] Load the v1 demo with unknown confidence/freshness and account for paths not mapped by the graph.

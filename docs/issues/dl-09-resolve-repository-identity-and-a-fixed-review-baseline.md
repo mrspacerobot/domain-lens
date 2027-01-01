@@ -2,7 +2,7 @@
 
 Status: published as [#9](https://github.com/mrspacerobot/domain-lens/issues/9); implementation has not started.
 Milestone: M2 | Suggested size: M | Type: implementation
-Depends on: [DL-01](dl-01-bootstrap-the-rust-workspace-and-repeatable-windows-checks.md), [DL-02](dl-02-define-versioned-review-source-fact-and-flow-contracts.md)
+Depends on: [DL-01](dl-01-bootstrap-the-rust-workspace-and-repeatable-linux-checks.md), [DL-02](dl-02-define-versioned-review-source-fact-and-flow-contracts.md)
 Spec: [SPEC.md](../../SPEC.md), sections 3, 5.
 
 ## Outcome

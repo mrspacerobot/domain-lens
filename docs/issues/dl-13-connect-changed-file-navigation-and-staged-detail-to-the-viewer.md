@@ -9,6 +9,14 @@ Spec: [SPEC.md](../../SPEC.md), sections 1–3.
 
 Make every changed file reachable independently of graph membership.
 
+## Mockup
+
+Drawn, not a running app. The acceptance criteria win where they differ.
+
+Review tab with the changed-file list, including files outside the flow:
+
+![Review tab with the changed-file list, including files outside the flow, mockup](../mockups/review-tab.png)
+
 ## Scope
 
 Likely areas: src/ui/files.rs, src/ui/staged.rs. These paths are proposed implementation locations, not a claim that those modules already exist. Keep the change within this issue; update the paths if the accepted architecture requires it.

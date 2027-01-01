@@ -1,4 +1,4 @@
-# DL-33: Package the first Windows build and document the complete demo
+# DL-33: Package the first Linux build and document the complete demo
 
 Status: published as [#33](https://github.com/mrspacerobot/domain-lens/issues/33); implementation has not started.
 Milestone: M5 | Suggested size: M | Type: implementation
@@ -16,8 +16,8 @@ Likely areas: README.md, docs/getting-started.md, .github/workflows/, packaging/
 ## Acceptance criteria
 
 - [ ] Document build/run, target selection, analyzer languages/limitations, skill export/setup, explicit-file mode, controls, and cache lifecycle.
-- [ ] Produce a local Windows build artifact and run a clean-install smoke sequence with all required parser assets.
-- [ ] Add focused CI checks for formatting, lint/build, contracts, source safety, Git inventory, extraction, and cache invariants using isolated fixtures.
+- [ ] Produce a local Linux x86_64 build artifact, state the oldest glibc it supports or link it statically, and run a clean-install smoke sequence with all required parser assets.
+- [ ] Add focused CI checks on Linux for formatting, lint/build, contracts, source safety, Git inventory, extraction, and cache invariants using isolated fixtures.
 - [ ] Map every SPEC.md acceptance case to evidence or an explicitly unresolved issue; record dependency licenses and known platform limits.
 
 ## Validation and evidence
@@ -28,4 +28,4 @@ Likely areas: README.md, docs/getting-started.md, .github/workflows/, packaging/
 
 ## Outside this issue
 
-Publishing binaries, marketplace distribution, macOS support, and automatic release deployment.
+Publishing binaries, marketplace distribution, Windows and macOS support, and automatic release deployment.

@@ -2,7 +2,7 @@
 
 Status: published as [#32](https://github.com/mrspacerobot/domain-lens/issues/32); implementation has not started.
 Milestone: M5 | Suggested size: S | Type: validation
-Depends on: [DL-27](dl-27-verify-the-complete-workflow-in-claude-code.md), [DL-30](dl-30-clean-up-closed-reviews-after-confirmed-merges.md), [DL-31](dl-31-validate-windows-terminal-behavior-and-failure-recovery.md)
+Depends on: [DL-27](dl-27-verify-the-complete-workflow-in-claude-code.md), [DL-30](dl-30-clean-up-closed-reviews-after-confirmed-merges.md), [DL-31](dl-31-validate-linux-terminal-behavior-and-failure-recovery.md)
 Spec: [SPEC.md](../../SPEC.md), sections 1–2, 8–9.
 
 ## Outcome

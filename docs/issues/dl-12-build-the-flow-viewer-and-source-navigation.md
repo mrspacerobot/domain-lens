@@ -9,6 +9,14 @@ Spec: [SPEC.md](../../SPEC.md), sections 1–2.
 
 Create the recognizable Forest Night review layout with an explicit-file flow fixture.
 
+## Mockup
+
+Drawn, not a running app. The acceptance criteria win where they differ.
+
+Review tab with the flow beside editable source:
+
+![Review tab with the flow beside editable source, mockup](../mockups/review-tab.png)
+
 ## Scope
 
 Likely areas: src/ui/flow.rs, src/ui/layout.rs, src/review/selection.rs. These paths are proposed implementation locations, not a claim that those modules already exist. Keep the change within this issue; update the paths if the accepted architecture requires it.

@@ -17,7 +17,7 @@ Likely areas: src/source/load.rs, src/source/save.rs. These paths are proposed i
 
 - [ ] Round-trip UTF-8, UTF-8 BOM, LF, CRLF, empty files, and missing final newline.
 - [ ] Mixed/unsupported encodings and binary files produce explicit read-only states.
-- [ ] Save atomically where supported, preserve file permissions, and detect external replacement/modification before writing.
+- [ ] Save atomically where supported, preserve file permissions including the executable bit, keep a symlinked file a symlink, and detect external replacement/modification before writing.
 - [ ] Constrain paths to the selected worktree, including symlink escapes; save failures retain the buffer.
 
 ## Validation and evidence

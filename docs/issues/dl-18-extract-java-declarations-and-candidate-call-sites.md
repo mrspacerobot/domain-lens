@@ -16,6 +16,7 @@ Likely areas: src/analysis/java.rs, fixtures/java/. These paths are proposed imp
 ## Acceptance criteria
 
 - [ ] Extract packages/imports, classes, interfaces, constructors, methods, declared parameters/returns, generics, and source ranges.
+- [ ] Extract declared fields of classes and components of records with their types, for the contract comparison in DL-34.
 - [ ] Give overloaded/nested declarations distinct identities and preserve declared void results.
 - [ ] Record syntactic calls with explicit uncertainty for overload resolution, inheritance, and dynamic dispatch.
 - [ ] Annotations and incomplete source yield accurate facts where available plus diagnostics.

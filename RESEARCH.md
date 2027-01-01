@@ -1,5 +1,7 @@
 # Domain Lens - research and prototype plan
 
+Update, 2026-12-28: Linux is now the first platform. The Windows notes below record the original research.
+
 Status: historical exploration, 2026-10-29. The [product spec](SPEC.md) and [implementation roadmap](PLANS.md) supersede the behavior and sequencing proposals below. Library notes remain research candidates; verify compatibility during implementation.
 
 ## Purpose
