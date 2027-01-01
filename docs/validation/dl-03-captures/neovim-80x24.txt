@@ -1,20 +1,20 @@
 DOMAIN LENS  [STANDARD]  saved
 [ Browser ]            │20 20
  ↓ SEND resort: str    │21 21       def report(self, resort: str) -> WeatherRepo
- ↑ RETURN formatted    │22    -         snowfall = self.gateway.fetch(resort)
-report: str            │23    -         return WeatherReport(resort, snowfall)
-[ RequestHandler ]     │24    -
- ↓ SEND resort: str    │25    - class WeatherGateway:
- ↑ RETURN WeatherReport│26    -     def __init__(self, api):
-[ SnowService ]        │27    -         self.api = api
- ↓ SEND resort: str    │28    -
- ↑ RETURN snowfall_cm: │29    -     def fetch(self, resort: str) -> int:
-int                    │30    -         return self.api.snowfall(resort)
-[ WeatherGateway ]     │   22 +         name = resort.strip().title()
- ↓ SEND resort: str    │      ! !! look first: flag reason
- ↑ RETURN snowfall_cm: │   23 +         snowfall = self.gateway.fetch(name)
-int                    │   24 +         return WeatherReport(name, snowfall)
-[ MockWeatherAPI ]     │31 25
+ ↑ RETURN str          │22    -         snowfall = self.gateway.fetch(resort)
+[ RequestHandler ]     │23    -         return WeatherReport(resort, snowfall)
+ ↓ SEND resort: str    │24    -
+ ↑ RETURN WeatherReport│25    - class WeatherGateway:
+[ SnowService ]        │26    -     def __init__(self, api):
+ ↓ SEND resort: str    │27    -         self.api = api
+ ↑ RETURN int          │28    -
+[ WeatherGateway ]     │29    -     def fetch(self, resort: str) -> int:
+ ↓ SEND resort: str    │30    -         return self.api.snowfall(resort)
+ ↑ RETURN int          │   22 +         name = resort.strip().title()
+[ MockWeatherAPI ]     │      ! !! look first: flag reason
+                       │   23 +         snowfall = self.gateway.fetch(name)
+                       │   24 +         return WeatherReport(name, snowfall)
+                       │31 25
                        │   26 + # Wide and combining text: 雪  Śnieżka, café
                        │32 27   class MockWeatherAPI:
                        │33 28       def snowfall(self, resort: str) -> int:

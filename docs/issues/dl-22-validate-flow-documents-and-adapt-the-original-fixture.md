@@ -11,7 +11,7 @@ Validate imported graph structure and evidence against the active generation con
 
 ## Scope
 
-Likely areas: src/flow/validate.rs, src/flow/compat.rs. These paths are proposed implementation locations, not a claim that those modules already exist. Keep the change within this issue; update the paths if the accepted architecture requires it.
+Likely areas: src/flow/validate.rs. These paths are proposed implementation locations, not a claim that those modules already exist. Keep the change within this issue; update the paths if the accepted architecture requires it.
 
 ## Acceptance criteria
 
@@ -19,7 +19,7 @@ Likely areas: src/flow/validate.rs, src/flow/compat.rs. These paths are proposed
 - [ ] Keep validation independent of how the document arrives, so DL-39 can run it on the flow document inside an A2UI surface.
 - [ ] Require inspectable source evidence for evidenced links; retain explicit inferred/unknown and external-component states.
 - [ ] Reject stale snapshots including changes to analyzed unchanged files and newly added/deleted paths.
-- [ ] Load the v1 demo with unknown confidence/freshness and account for paths not mapped by the graph.
+- [ ] Load the demo flow with unknown freshness and account for paths not mapped by the graph.
 
 ## Validation and evidence
 

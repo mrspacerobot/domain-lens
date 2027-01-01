@@ -163,7 +163,7 @@
             }
           },
           {
-            "id": "legacy",
+            "id": "handler",
             "label": "RequestHandler",
             "source": {
               "path": "examples/ski_flow.py",

@@ -39,7 +39,7 @@ fn start_error(program: PathBuf) -> String {
 #[test]
 fn a_missing_or_failing_neovim_is_an_error() {
     assert!(start_error("/nonexistent/nvim".into()).contains("No such file"));
-    assert!(start_error("/bin/false".into()).contains("Neovim"));
+    assert!(start_error("false".into()).contains("Neovim"));
 }
 
 #[test]
