@@ -30,7 +30,7 @@ pub struct FlowDocument {
 
 impl VersionedDocument for FlowDocument {
     const FAMILY: &'static str = "flow document";
-    const VERSION: u32 = 2;
+    const VERSION: u32 = 1;
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
