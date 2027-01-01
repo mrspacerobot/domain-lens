@@ -208,7 +208,7 @@ Pin one A2UI protocol version, initially 1.0, and validate surfaces against its 
 
 ### Flow document
 
-Proposed schema version 2 adds structured contracts, systems, flags, source ranges and evidence. The original `example-flow.json` remains a loadable version-1 demonstration through a compatibility adapter. Missing confidence/evidence in old documents means unknown; missing freshness metadata means freshness cannot be established.
+Proposed schema version 2 adds structured contracts, systems, flags, source ranges and evidence. `example-flow.json` is a demonstration in this version. Version 1 was never released and is not supported. Missing freshness metadata means freshness cannot be established.
 
 An illustrative version-2 agent payload:
 

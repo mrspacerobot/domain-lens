@@ -1,93 +1,212 @@
 {
-  "schema_version": 1,
-  "description": "Fictional ski weather flow; a simple illustrative fixture.",
-  "nodes": [
+  "schema_version": 2,
+  "generation_context": "example-only",
+  "flags": [],
+  "flows": [
     {
-      "id": "browser",
-      "label": "Browser",
-      "source": null
-    },
-    {
-      "id": "handler",
-      "label": "RequestHandler",
-      "source": {
-        "path": "examples/ski_flow.py",
-        "symbol": "RequestHandler"
-      }
-    },
-    {
-      "id": "service",
-      "label": "SnowService",
-      "source": {
-        "path": "examples/ski_flow.py",
-        "symbol": "SnowService"
-      }
-    },
-    {
-      "id": "gateway",
-      "label": "WeatherGateway",
-      "source": {
-        "path": "examples/ski_flow.py",
-        "symbol": "WeatherGateway"
-      }
-    },
-    {
-      "id": "api",
-      "label": "MockWeatherAPI",
-      "source": {
-        "path": "examples/ski_flow.py",
-        "symbol": "MockWeatherAPI"
-      }
-    }
-  ],
-  "edges": [
-    {
-      "from": "browser",
-      "to": "handler",
-      "data": "resort: str",
-      "kind": "request"
-    },
-    {
-      "from": "handler",
-      "to": "service",
-      "data": "resort: str",
-      "kind": "call"
-    },
-    {
-      "from": "service",
-      "to": "gateway",
-      "data": "resort: str",
-      "kind": "call"
-    },
-    {
-      "from": "gateway",
-      "to": "api",
-      "data": "resort: str",
-      "kind": "call"
-    },
-    {
-      "from": "api",
-      "to": "gateway",
-      "data": "snowfall_cm: int",
-      "kind": "return"
-    },
-    {
-      "from": "gateway",
-      "to": "service",
-      "data": "snowfall_cm: int",
-      "kind": "return"
-    },
-    {
-      "from": "service",
-      "to": "handler",
-      "data": "WeatherReport",
-      "kind": "return"
-    },
-    {
-      "from": "handler",
-      "to": "browser",
-      "data": "formatted report: str",
-      "kind": "return"
+      "id": "ski-report",
+      "label": "Fictional ski weather flow; a simple illustrative fixture.",
+      "nodes": [
+        {
+          "id": "browser",
+          "label": "Browser",
+          "external": true
+        },
+        {
+          "id": "handler",
+          "label": "RequestHandler",
+          "role": "component",
+          "source": {
+            "path": "examples/ski_flow.py",
+            "symbol": "RequestHandler",
+            "line_start": 9,
+            "line_end": 15
+          }
+        },
+        {
+          "id": "service",
+          "label": "SnowService",
+          "role": "component",
+          "source": {
+            "path": "examples/ski_flow.py",
+            "symbol": "SnowService",
+            "line_start": 17,
+            "line_end": 23
+          }
+        },
+        {
+          "id": "gateway",
+          "label": "WeatherGateway",
+          "role": "component",
+          "source": {
+            "path": "examples/ski_flow.py",
+            "symbol": "WeatherGateway",
+            "line_start": 25,
+            "line_end": 30
+          }
+        },
+        {
+          "id": "api",
+          "label": "MockWeatherAPI",
+          "role": "component",
+          "source": {
+            "path": "examples/ski_flow.py",
+            "symbol": "MockWeatherAPI",
+            "line_start": 32,
+            "line_end": 34
+          }
+        }
+      ],
+      "edges": [
+        {
+          "from": "browser",
+          "to": "handler",
+          "kind": "request",
+          "interface": "handle",
+          "inputs": [
+            {
+              "name": "resort",
+              "type": "str"
+            }
+          ],
+          "confidence": "inferred",
+          "evidence": [
+            {
+              "path": "examples/ski_flow.py",
+              "line_start": 13,
+              "line_end": 13
+            }
+          ]
+        },
+        {
+          "from": "handler",
+          "to": "service",
+          "kind": "call",
+          "interface": "report",
+          "inputs": [
+            {
+              "name": "resort",
+              "type": "str"
+            }
+          ],
+          "confidence": "inferred",
+          "evidence": [
+            {
+              "path": "examples/ski_flow.py",
+              "line_start": 14,
+              "line_end": 14
+            }
+          ]
+        },
+        {
+          "from": "service",
+          "to": "gateway",
+          "kind": "call",
+          "interface": "fetch",
+          "inputs": [
+            {
+              "name": "resort",
+              "type": "str"
+            }
+          ],
+          "confidence": "inferred",
+          "evidence": [
+            {
+              "path": "examples/ski_flow.py",
+              "line_start": 22,
+              "line_end": 22
+            }
+          ]
+        },
+        {
+          "from": "gateway",
+          "to": "api",
+          "kind": "call",
+          "interface": "snowfall",
+          "inputs": [
+            {
+              "name": "resort",
+              "type": "str"
+            }
+          ],
+          "confidence": "inferred",
+          "evidence": [
+            {
+              "path": "examples/ski_flow.py",
+              "line_start": 30,
+              "line_end": 30
+            }
+          ]
+        },
+        {
+          "from": "api",
+          "to": "gateway",
+          "kind": "return",
+          "interface": "snowfall",
+          "output": {
+            "type": "int"
+          },
+          "confidence": "inferred",
+          "evidence": [
+            {
+              "path": "examples/ski_flow.py",
+              "line_start": 34,
+              "line_end": 34
+            }
+          ]
+        },
+        {
+          "from": "gateway",
+          "to": "service",
+          "kind": "return",
+          "interface": "fetch",
+          "output": {
+            "type": "int"
+          },
+          "confidence": "inferred",
+          "evidence": [
+            {
+              "path": "examples/ski_flow.py",
+              "line_start": 30,
+              "line_end": 30
+            }
+          ]
+        },
+        {
+          "from": "service",
+          "to": "handler",
+          "kind": "return",
+          "interface": "report",
+          "output": {
+            "type": "WeatherReport"
+          },
+          "confidence": "inferred",
+          "evidence": [
+            {
+              "path": "examples/ski_flow.py",
+              "line_start": 23,
+              "line_end": 23
+            }
+          ]
+        },
+        {
+          "from": "handler",
+          "to": "browser",
+          "kind": "return",
+          "interface": "handle",
+          "output": {
+            "type": "str"
+          },
+          "confidence": "inferred",
+          "evidence": [
+            {
+              "path": "examples/ski_flow.py",
+              "line_start": 15,
+              "line_end": 15
+            }
+          ]
+        }
+      ]
     }
   ]
 }

@@ -11,7 +11,7 @@ Starting revision: `7e6b7b1` on `issue-2-contracts`, clean tree. A later merge (
 | ReviewContext, snapshot references, file states, source facts, flow nodes/edges, coverage diagnostics, confidence, accepted revisions | `src/model/review/`, `src/model/facts/`, `src/model/flow/`, `src/model/revision.rs`; examples in `docs/contracts/examples/`; `tests/review_contract.rs`, `facts_contract.rs`, `flow_contract.rs`, `revision_contract.rs` |
 | Systems, node-to-system reference, flags with origin, A2UI data model | `System`, `Node.system`, `Flag`, `FlowDocument` in `src/model/flow/`; `spec_data_model_decodes_as_written` decodes the `dataModel` taken from `SPEC.md` itself; contract docs, "Flow document" |
 | Coordinates and newlines, symbol identity, unknown types, external nodes, syntactic versus resolved calls | Contract docs, "Coordinates, newlines and paths", "Source facts", "Symbol identity", "Flow document"; `TypeFact`, `TypeText`, `NodeLocation`, `CallSite`/`ResolvedCall`; tests for each |
-| v1 adapter; missing evidence/freshness remains unknown | `src/flow/compat.rs`; `tests/legacy_flow.rs` checks all five nodes and eight edges against the untouched `example-flow.json` |
+| Demo flow in the version 2 format; freshness remains unknown | `example-flow.json`; `the_demo_flow_matches_its_source` in `tests/flow_contract.rs` checks its node and edge counts and every source range |
 | Rust and Java fixtures with expected facts, mixed-language scenario, no Python analyzer claim | `fixtures/contracts/` (`rust/`, `java/`, `other/`, `scenario.json`); `tests/fixtures.rs`; contract docs state the Python demo is not evidence |
 
 Validation items: each family has a semantic round-trip test, and tests reject unsupported versions, missing required fields, unknown enum values and unknown fields.
@@ -51,6 +51,8 @@ Codex's review of the pull request found one more: `impl` blocks that share a so
 
 No version number changed: nothing has been released.
 
+Later, the adapter for the unreleased version 1 flow was removed, together with the edge's free-text `data` field. `example-flow.json` is now a version 2 document. Formatting, Clippy and 81 tests passed after that change on macOS with Rust 1.99.1.
+
 ## Manual fixture review
 
 Every declaration name, type, signature, supertype and line range in the two `facts.json` files was written by hand against `cat -n` of the fixture sources. `tests/fixtures.rs` additionally checks that ranges lie inside their files, names appear in their ranges, call references are declared and every changed path has a coverage statement. These tests cannot show that the expected facts are complete.
@@ -59,7 +61,7 @@ The Java fixtures were **hand-checked only**: no Java toolchain is installed, so
 
 ## Decisions and deviations
 
-- The spec example decodes unchanged. Additions to its shape: `external`, the flag's `flow` and `path`, the edge's `data`, and `code_review_agent` as the second origin.
+- The spec example decodes unchanged. Additions to its shape: `external`, the flag's `flow` and `path`, and `code_review_agent` as the second origin.
 - The spec does not give node `role` values beyond `component`, so that is the only one accepted.
 - In a flow, the string `unknown` marks an unavailable type (SPEC section 4). A source type literally named `unknown` cannot be told apart.
 - `flags` is required in a flow document, so "none" is stated rather than assumed. `systems` and `evidence` default to empty; `confidence` is required.

@@ -1,6 +1,6 @@
 # Domain Lens contracts
 
-These are the data exchanged across Domain Lens boundaries, defined in `src/model/`, `src/flow/` and `src/review/`. Values in the examples are fixture placeholders, not live repository data. Each example file is decoded by a test, so it cannot drift from the types silently.
+These are the data exchanged across Domain Lens boundaries, defined in `src/model/` and `src/review/`. Values in the examples are fixture placeholders, not live repository data. Each example file is decoded by a test, so it cannot drift from the types silently.
 
 The tool produces review contexts and stored selections. Nothing else here is produced by a running tool yet: no analyzer, importer or viewer exists. The Python demo (`prototypes/`, `examples/`, `example-flow.json`) is **not** evidence that Domain Lens can analyse Python. Analyzer support is planned for Rust and Java only.
 
@@ -11,9 +11,8 @@ The tool produces review contexts and stored selections. Nothing else here is pr
 | Review context | 1 | Tool | `model::review::ReviewContext` | [review-context.json](examples/review-context.json) |
 | Stored selection | 1 | Tool | `review::Selection` | [selection.json](examples/selection.json) |
 | Source facts | 1 | Analyzer | `model::facts::FactDocument` | [facts.json](examples/facts.json) |
-| Flow (A2UI data model) | 2 | Agent | `model::flow::FlowDocument` | [flow-v2.json](examples/flow-v2.json) |
+| Flow (A2UI data model) | 2 | Agent | `model::flow::FlowDocument` | [flow-v2.json](examples/flow-v2.json), [example-flow.json](../../example-flow.json) |
 | Accepted revision | 1 | Tool | `model::revision::AcceptedRevision` | [accepted-revision.json](examples/accepted-revision.json) |
-| Legacy demo flow | 1 | Existing file, read only | `flow::compat::adapt_v1` | [example-flow.json](../../example-flow.json) |
 
 `SnapshotRef` and `FileState` are parts of documents and have no version of their own; see [file-states.json](examples/file-states.json).
 
@@ -158,7 +157,7 @@ This is the `dataModel` of an A2UI surface (SPEC section 6). The A2UI envelope, 
 | flow | `id`, `label`, `systems` (defaults to empty), `nodes`, `edges` |
 | system | `id`, `label`, `kind` (`internal`, `external`) |
 | node | `id`, `label`, `role?` (`component`), `system?`, `source?`, `external?` |
-| edge | `from`, `to`, `kind` (`request`, `call`, `return`), `interface?`, `inputs?`, `output?`, `confidence`, `evidence` (defaults to empty), `data?` |
+| edge | `from`, `to`, `kind` (`request`, `call`, `return`), `interface?`, `inputs?`, `output?`, `confidence`, `evidence` (defaults to empty) |
 | flag | `id`, `level`, `kind`, `origin`, `flow?`, `node?`, `path?`, `source?`, `reason` |
 
 IDs are non-blank strings. Node IDs are unique within their flow, and edge endpoints use that scope. **A system ID names one system across the whole document**: flows that share it mean the same system, with the same label and kind; it does not repeat within one flow. A node without `system` is ungrouped and must still be shown.
@@ -168,11 +167,11 @@ IDs are non-blank strings. Node IDs are unique within their flow, and edge endpo
 | JSON | Meaning |
 |---|---|
 | `source` with `path`, `symbol`, `line_start`, `line_end` | Local source. |
-| `source` with `path`, `symbol` only | Symbol-only link, as in version 1. |
+| `source` with `path`, `symbol` only | Symbol-only link: the lines are not known. |
 | `"external": true`, no `source` | External component. |
 | neither | Unavailable. Not a claim that it is external. |
 
-**Edges.** Direction is `from` to `to`. `inputs` is a list of `{name, type}`; absent means unknown, `[]` means none. `output` is `{type}`; absent means unknown. A type is the declared text, or the string `unknown`; blank text is rejected. `confidence` is `evidenced`, `inferred` or `unknown`; `evidenced` requires at least one evidence range. It remains the agent's source-backed claim, not proof of runtime behaviour. `data` is version 1 free text and is never read as a type.
+**Edges.** Direction is `from` to `to`. `inputs` is a list of `{name, type}`; absent means unknown, `[]` means none. `output` is `{type}`; absent means unknown. A type is the declared text, or the string `unknown`; blank text is rejected. `confidence` is `evidenced`, `inferred` or `unknown`; `evidenced` requires at least one evidence range. It remains the agent's source-backed claim, not proof of runtime behaviour.
 
 **Flags.** `level` is `look_first` or `check`; `kind` is `risk`, `question`, `duplication` or `pattern`; `origin` is `implementing_agent` or `code_review_agent`. A flag needs `node`, `path` or both. `flow` qualifies `node` and is not allowed without it; it is needed when the node ID occurs in more than one flow. `reason` is non-blank.
 
@@ -192,10 +191,6 @@ Only the tool writes this. The agent payload is its `flow` field and can supply 
 | `flow` | The accepted flow document. |
 
 Freshness (`missing`, `current`, `stale`, `incomplete`, `unknown`) is `model::revision::Freshness`. Only tool checks establish `current`, so it appears in no document.
-
-## Legacy version 1
-
-`adapt_v1` wraps the graph as one flow with ID `legacy-v1`, labelled with the file's description. Node IDs, labels, edge direction, kind and `data` text are preserved. Sources become symbol-only links; a `null` source becomes unavailable. There are no ranges, systems, roles, interfaces, inputs or outputs; confidence is `unknown`, evidence is empty, freshness is unknown and there is no generation context. The result is not a version 2 document and cannot be accepted as one.
 
 ## What decoding checks, and what DL-22 must check
 
