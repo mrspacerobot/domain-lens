@@ -33,7 +33,7 @@ Likely areas: catalogs/review/, src/a2ui/, src/flow/validate.rs. These paths are
 ## Validation and evidence
 
 - Import a full surface, a minimal one, one that omits flags and contract changes, one with an unknown component, and one that writes to /facts.
-- Verify that a v1 fixture and a plain flow document still open in the default review.
+- Verify that a plain flow document still opens in the default review.
 - Report the tested commit/working-tree state, commands, observed results, and acceptance evidence. Clearly identify checks not run.
 
 ## Outside this issue
