@@ -36,7 +36,7 @@ pub enum NodeLocation {
         symbol: String,
         range: SourceCodeRange,
     },
-    /// A version-1 link: a file and symbol name without lines.
+    /// A file and symbol name whose lines are not known.
     SymbolOnly {
         path: RepoPath,
         symbol: String,
