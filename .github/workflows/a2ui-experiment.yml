@@ -1,0 +1,42 @@
+name: A2UI experiment
+
+on:
+  pull_request:
+    paths:
+      - "experiments/a2ui/**"
+      - "src/**"
+      - "Cargo.*"
+      - "examples/**"
+      - "example-flow.json"
+      - "docs/validation/**"
+      - "rust-toolchain.toml"
+      - ".github/workflows/a2ui-experiment.yml"
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: experiments/a2ui
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the toolchain from rust-toolchain.toml
+        run: rustup toolchain install
+      - run: cargo fmt --check
+      - run: cargo clippy --locked --all-targets -- -D warnings
+      - run: cargo test --release --locked --no-fail-fast

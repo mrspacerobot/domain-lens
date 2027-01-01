@@ -1,0 +1,40 @@
+Domain Lens · flags unavailable · problems: 1
+┌ surface from the agent ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
+│REVIEW FLAGS                                                                                                                              │
+│  Unavailable. This does not mean there are none.                                                                                         │
+│                                                                                                                                          │
+│! Unsupported A2UI version; Domain Lens reads 1.0 only.                                                                                   │
+│!   version ┆ "0.9"                                                                                                                       │
+│                                                                                                                                          │
+│                                                                                                                                          │
+│                                                                                                                                          │
+│                                                                                                                                          │
+│                                                                                                                                          │
+│                                                                                                                                          │
+│                                                                                                                                          │
+│                                                                                                                                          │
+│                                                                                                                                          │
+│                                                                                                                                          │
+│                                                                                                                                          │
+│                                                                                                                                          │
+│                                                                                                                                          │
+│                                                                                                                                          │
+│                                                                                                                                          │
+│                                                                                                                                          │
+│                                                                                                                                          │
+│                                                                                                                                          │
+│                                                                                                                                          │
+│                                                                                                                                          │
+│                                                                                                                                          │
+│                                                                                                                                          │
+│                                                                                                                                          │
+│                                                                                                                                          │
+│                                                                                                                                          │
+│                                                                                                                                          │
+│                                                                                                                                          │
+│                                                                                                                                          │
+│                                                                                                                                          │
+│                                                                                                                                          │
+│                                                                                                                                          │
+└──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+up/down: scroll · next/previous: choose a flag · mark: looked at

@@ -1,0 +1,78 @@
+Trial patch for DL-38, not used by any build. Against the published a2ui-base
+and a2ui-tui 0.3.1 crates (MIT, https://github.com/Liangdi/a2ui). Apply with
+`patch -p1` in a directory holding the two crate sources as a2ui-base/ and
+a2ui-tui/.
+
+--- a/a2ui-tui/Cargo.toml
++++ b/a2ui-tui/Cargo.toml
+@@ -56,6 +56,8 @@
+ 
+ [dependencies.ratatui-image]
+ version = "11"
++default-features = false
++features = ["crossterm", "image-defaults"]
+ 
+ [dependencies.resvg]
+ version = "0.47"
+--- a/a2ui-base/src/protocol/common_types.rs
++++ b/a2ui-base/src/protocol/common_types.rs
+@@ -22,6 +22,7 @@
+ /// Serialized as `{ "path": "/some/pointer" }`.
+ #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+ pub struct DataBinding {
++    #[serde(rename = "@path")]
+     pub path: String,
+ }
+ 
+@@ -29,6 +30,7 @@
+ /// Each argument value can itself be any JSON value (including nested Dynamic values).
+ #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+ pub struct FunctionCall {
++    #[serde(rename = "@call")]
+     pub call: String,
+     #[serde(default, skip_serializing_if = "HashMap::is_empty")]
+     pub args: HashMap<String, serde_json::Value>,
+--- a/a2ui-base/src/model/data_context.rs
++++ b/a2ui-base/src/model/data_context.rs
+@@ -254,10 +254,10 @@
+     /// Resolve an argument value that might be a DynamicValue.
+     fn resolve_arg_value(&self, val: &Value) -> Value {
+         if let Some(obj) = val.as_object() {
+-            if let Some(path) = obj.get("path").and_then(|v| v.as_str()) {
++            if let Some(path) = obj.get("@path").and_then(|v| v.as_str()) {
+                 return self.resolve_binding(path).unwrap_or(Value::Null);
+             }
+-            if let Some(call) = obj.get("call").and_then(|v| v.as_str()) {
++            if let Some(call) = obj.get("@call").and_then(|v| v.as_str()) {
+                 let args = obj
+                     .get("args")
+                     .and_then(|v| v.as_object())
+--- a/a2ui-base/src/message_processor.rs
++++ b/a2ui-base/src/message_processor.rs
+@@ -314,7 +314,7 @@
+         // 2. Function not found → reject with error
+         let Some(func) = found_func else {
+             self.queue_outgoing(ClientMessage {
+-                version: "v1.0".to_string(),
++                version: "1.0".to_string(),
+                 payload: ClientPayload::Error(ErrorPayload {
+                     error: ErrorData {
+                         code: "INVALID_FUNCTION_CALL".to_string(),
+@@ -362,7 +362,7 @@
+             Ok(result) => {
+                 if payload.want_response {
+                     self.queue_outgoing(ClientMessage {
+-                        version: "v1.0".to_string(),
++                        version: "1.0".to_string(),
+                         payload: ClientPayload::FunctionResponse(FunctionResponsePayload {
+                             function_response: FunctionResponseData {
+                                 function_call_id: call_id.clone(),
+@@ -375,7 +375,7 @@
+             }
+             Err(e) => {
+                 self.queue_outgoing(ClientMessage {
+-                    version: "v1.0".to_string(),
++                    version: "1.0".to_string(),
+                     payload: ClientPayload::Error(ErrorPayload {
+                         error: ErrorData {
+                             code: "INVALID_FUNCTION_CALL".to_string(),
