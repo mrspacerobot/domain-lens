@@ -42,7 +42,7 @@ directories and the system clipboard were never touched.
 ## Handoff review
 
 Reviewed `8c863e8..2cbb2a4` and the follow-up fixes on the worktree based on
-`2cbb2a4`. Dylan accepted embedded Neovim. The legacy experiment remains in
+`2cbb2a4`. Dylan accepted embedded Neovim. The earlier experiment remains in
 `experiments/inline-editor/` as comparison evidence.
 
 | Finding | Fix and retest |
