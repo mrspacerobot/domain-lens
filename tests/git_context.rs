@@ -190,6 +190,7 @@ fn several_merge_bases_are_not_chosen_between() {
 }
 
 #[test]
+#[cfg_attr(target_os = "macos", ignore = "macOS refuses names that are not UTF-8")]
 fn a_worktree_path_that_is_not_utf8_is_reported() {
     let temp = TempDir::new();
     let dir = temp.path().join(OsStr::from_bytes(b"bad\xffname"));
@@ -202,6 +203,7 @@ fn a_worktree_path_that_is_not_utf8_is_reported() {
 }
 
 #[test]
+#[cfg_attr(target_os = "macos", ignore = "macOS refuses names that are not UTF-8")]
 fn a_branch_name_that_is_not_utf8_is_reported() {
     let (_temp, dir) = repository();
     let name = OsStr::from_bytes(b"bad\xff");
