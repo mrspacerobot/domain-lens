@@ -4,7 +4,7 @@ use domain_lens::model::flow::{
 use domain_lens::model::{DecodeError, decode};
 use serde_json::{Value, json};
 
-const FLOW: &str = include_str!("../docs/contracts/examples/flow-v2.json");
+const FLOW: &str = include_str!("../docs/contracts/examples/flow.json");
 const DEMO: &str = include_str!("../example-flow.json");
 const DEMO_SOURCE: &str = include_str!("../examples/ski_flow.py");
 const SPEC: &str = include_str!("../SPEC.md");
@@ -115,10 +115,10 @@ fn unknown_types_and_unknown_inputs_differ() {
 
 #[test]
 fn unsupported_and_missing_versions_are_reported() {
-    let unsupported = flow_with(|value| value["schema_version"] = json!(1)).unwrap_err();
+    let unsupported = flow_with(|value| value["schema_version"] = json!(2)).unwrap_err();
     assert_eq!(
         unsupported.to_string(),
-        "unsupported flow document version 1 (supported: 2)"
+        "unsupported flow document version 2 (supported: 1)"
     );
 
     let future = r#"{"new_shape": true, "schema_version": 3}"#;

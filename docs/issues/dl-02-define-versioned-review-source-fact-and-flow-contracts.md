@@ -18,7 +18,7 @@ Likely areas: src/model/, docs/contracts/, examples/. These paths are proposed i
 - [ ] Define ReviewContext, snapshot references, file states, source facts, flow nodes/edges, coverage diagnostics, confidence, and accepted revisions.
 - [ ] Define systems, the reference from a node to its system, review flags with their origin, and the data model an A2UI surface carries, so DL-35, DL-39, and DL-40 extend these contracts instead of replacing them.
 - [ ] State source coordinate and newline conventions, stable symbol identity, unknown types, external nodes, and syntactic versus resolved calls.
-- [ ] Provide example-flow.json in the version 2 format; its freshness remains unknown.
+- [ ] Provide example-flow.json in the flow format; its freshness remains unknown.
 - [ ] Check in small Rust and Java source fixtures with expected facts and a mixed-language branch scenario; do not imply the Python demo is analyzer-supported.
 
 ## Validation and evidence
