@@ -249,14 +249,18 @@ fn a_process_filter_that_cannot_start_makes_the_file_unreadable() {
 
 /// The long-running filter protocol, answering every file with an error. Git
 /// prints nothing for that unless the filter is required.
+///
+/// Reads single bytes: the `head` of macOS takes more input than it prints, and
+/// then Git and the filter wait for each other forever.
 const REFUSING_FILTER: &str = r#"#!/bin/sh
 packet() {
-    length=$(head -c 4)
+    length=$(receive 4)
     [ -n "$length" ] || exit 0
     [ "$length" != 0000 ] || return 1
-    head -c $((0x$length - 4)) >/dev/null
+    receive $((0x$length - 4)) >/dev/null
 }
 section() { while packet; do :; done; }
+receive() { dd bs=1 count="$1" 2>/dev/null; }
 send() { printf '%04x%s\n' $((${#1} + 5)) "$1"; }
 section
 send git-filter-server

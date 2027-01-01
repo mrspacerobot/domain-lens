@@ -48,6 +48,19 @@ const fn renamed(
     }
 }
 
+/// Untracked names that macOS cannot hold: its file system refuses names that
+/// are not UTF-8, and by default takes `case.txt` for `Case.txt`.
+const NOT_ON_MACOS: [&[u8]; 2] = [b"case.txt", b"latin1-\xe9.txt"];
+
+fn can_exist(name: &[u8]) -> bool {
+    !cfg!(target_os = "macos") || !NOT_ON_MACOS.contains(&name)
+}
+
+/// The rows of [`MANIFEST`] that this system can hold.
+pub fn manifest() -> impl Iterator<Item = &'static Expected> {
+    MANIFEST.iter().filter(|expected| can_exist(expected.path))
+}
+
 /// Every changed path of [`Matrix`], sorted by path bytes. Paths the builder
 /// creates that are not listed here must not appear.
 pub const MANIFEST: &[Expected] = &[
@@ -366,7 +379,7 @@ impl Matrix {
     }
 
     fn add_untracked_files(&self) {
-        for name in UNTRACKED_NAMES {
+        for name in UNTRACKED_NAMES.into_iter().filter(|name| can_exist(name)) {
             self.write_bytes(name, body(&String::from_utf8_lossy(name), 1).as_bytes());
         }
         self.write("empty-untracked.txt", "");

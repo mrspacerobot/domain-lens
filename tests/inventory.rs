@@ -4,7 +4,7 @@ use domain_lens::git::{Entry, Inventory, Label, NetChange, inventory};
 use domain_lens::model::review::{
     CommitId, FileMode, FileState, FileVersion, IndexState, InventoryPath, Stage,
 };
-use support::matrix::{Expected, MANIFEST, Matrix};
+use support::matrix::{Expected, Matrix, manifest};
 use support::{git, runner};
 
 fn list(matrix: &Matrix) -> Inventory {
@@ -127,7 +127,7 @@ fn every_change_in_the_matrix_is_listed_and_nothing_else() {
     let inventory = list(&matrix);
 
     let found: Vec<Row> = inventory.entries.iter().map(Row::from).collect();
-    let expected: Vec<Row> = MANIFEST.iter().map(Row::from).collect();
+    let expected: Vec<Row> = manifest().map(Row::from).collect();
     for row in &expected {
         assert!(found.contains(row), "missing {row:?}\nfound {found:#?}");
     }
@@ -139,7 +139,7 @@ fn every_change_in_the_matrix_is_listed_and_nothing_else() {
 #[test]
 fn configuration_does_not_change_the_result() {
     let matrix = Matrix::build();
-    let expected: Vec<Row> = MANIFEST.iter().map(Row::from).collect();
+    let expected: Vec<Row> = manifest().map(Row::from).collect();
     for (key, value) in [
         ("diff.renames", "false"),
         ("diff.renameLimit", "1"),

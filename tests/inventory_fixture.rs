@@ -3,7 +3,7 @@ mod support;
 use std::ffi::OsStr;
 use std::os::unix::ffi::OsStrExt;
 
-use support::matrix::{MANIFEST, Matrix};
+use support::matrix::{MANIFEST, Matrix, manifest};
 
 #[test]
 fn the_manifest_is_sorted_and_names_each_path_once() {
@@ -18,7 +18,7 @@ fn the_manifest_is_sorted_and_names_each_path_once() {
 fn the_manifest_agrees_with_the_files_on_disk() {
     let matrix = Matrix::build();
 
-    for expected in MANIFEST {
+    for expected in manifest() {
         let path = matrix.repo.join(OsStr::from_bytes(expected.path));
         let on_disk = path.symlink_metadata().is_ok_and(|found| {
             // A directory counts only as the nested repository it holds.

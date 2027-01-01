@@ -399,6 +399,7 @@ fn a_closed_pipe_ends_the_command_quietly() {
 }
 
 #[test]
+#[cfg_attr(target_os = "macos", ignore = "macOS has no /dev/full")]
 fn output_that_cannot_be_written_is_reported() {
     let fixture = Fixture::new();
     for arguments in [&["--target", "main"][..], &["--help"]] {
