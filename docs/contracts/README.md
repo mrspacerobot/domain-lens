@@ -11,14 +11,14 @@ The tool produces review contexts and stored selections. Nothing else here is pr
 | Review context | 1 | Tool | `model::review::ReviewContext` | [review-context.json](examples/review-context.json) |
 | Stored selection | 1 | Tool | `review::Selection` | [selection.json](examples/selection.json) |
 | Source facts | 1 | Analyzer | `model::facts::FactDocument` | [facts.json](examples/facts.json) |
-| Flow (A2UI data model) | 2 | Agent | `model::flow::FlowDocument` | [flow-v2.json](examples/flow-v2.json), [example-flow.json](../../example-flow.json) |
+| Flow (A2UI data model) | 1 | Agent | `model::flow::FlowDocument` | [flow.json](examples/flow.json), [example-flow.json](../../example-flow.json) |
 | Accepted revision | 1 | Tool | `model::revision::AcceptedRevision` | [accepted-revision.json](examples/accepted-revision.json) |
 
 `SnapshotRef` and `FileState` are parts of documents and have no version of their own; see [file-states.json](examples/file-states.json).
 
 ## Policies for every family
 
-**Versions.** Each family carries `schema_version` and numbers it separately. Exactly one version is accepted. `model::decode` checks it before the rest of the shape, so a newer document reports, for example, `unsupported flow document version 3 (supported: 2)`. Adding, removing or changing a field or an enum value needs a new version, because older readers reject what they do not know. Versions start to bind when DL-02 is merged.
+**Versions.** Each family carries `schema_version` and numbers it separately. Exactly one version is accepted. `model::decode` checks it before the rest of the shape, so a newer document reports, for example, `unsupported flow document version 2 (supported: 1)`. Adding, removing or changing a field or an enum value needs a new version, because older readers reject what they do not know. Versions start to bind when DL-02 is merged.
 
 **Unknown fields** are rejected in every family. For the agent-written flow this also blocks a `facts` key, which the spec reserves for the tool, and any attempt to supply identity, revision or freshness. Unknown enum values and duplicate keys are rejected too.
 
@@ -149,7 +149,7 @@ The same unchanged declaration keeps the same symbol. Renames and moves do not. 
 
 **Matching for DL-34** (to be implemented there): match on the full symbol first. Then pair leftovers that are equal apart from `signature` when exactly one remains on each side, and report that as a changed parameter list. Otherwise report removed plus added.
 
-## Flow document, version 2
+## Flow document, version 1
 
 This is the `dataModel` of an A2UI surface (SPEC section 6). The A2UI envelope, components and catalog are DL-38 and DL-39. The agent writes all of it. Computed contract changes (DL-34) and the developer's "looked at" marker are not part of any payload.
 
